@@ -54,7 +54,7 @@ tile-new-windows = true
 enable-workspace-app-switching = true
 
 # Which windows the app switching keys cycle through. One of:
-#   'workspace' - the focused workspace only (default)
+#   'workspace' - the focused workspace and the shared-workspaces (default)
 #   'all'       - every workspace. Picking a window on another workspace switches there
 app-switching-scope = 'workspace'
 
@@ -88,6 +88,13 @@ automatically-unhide-macos-hidden-apps = false
 # This config option is only available since 'config-version = 2'
 # Fallback value (if you omit the key): persistent-workspaces = []
 persistent-workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+# Workspaces whose windows are within reach of every workspace. The app switching keys
+# include them under app-switching-scope = 'workspace', and prevent-focus-stealing =
+# 'cross-workspace' lets their apps take focus. They stay alive like persistent-workspaces.
+# Use them for apps you need whatever you are working on: chat, music, a terminal.
+# Fallback value (if you omit the key): shared-workspaces = []
+shared-workspaces = []
 
 # A callback that runs every time binding mode changes
 on-mode-changed = []

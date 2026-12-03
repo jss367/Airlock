@@ -59,7 +59,7 @@ Airlock also blocks attempts by apps on other workspaces to steal focus. A block
 
 The `app-switching-scope` key sets which windows `cmd-tab` and `cmd-backtick` cycle through:
 
-* `workspace` -- the windows of the focused workspace (default)
+* `workspace` -- the windows of the focused workspace and of the <<shared-workspaces,shared workspaces>> (default)
 * `all` -- the windows of every workspace. Picking a window on another workspace switches to that workspace.
 
 [source,toml]
@@ -69,6 +69,31 @@ app-switching-scope = 'all'
 
 In *Settings → General* this is *App switching scope*, under *Workspace app switching*.
 It has no effect while *Workspace app switching* (`enable-workspace-app-switching`) is off, because macOS handles those keys then.
+
+[#shared-workspaces]
+=== Shared workspaces
+
+Some apps belong to everything you work on: a chat app, a music player, a terminal that runs jobs for every project.
+Put their windows on workspaces of their own and list those workspaces in `shared-workspaces`:
+
+[source,toml]
+----
+shared-workspaces = ['chat', 'music']
+----
+
+A shared workspace counts as part of whichever workspace you are on:
+
+* With `app-switching-scope = 'workspace'`, `cmd-tab` and `cmd-backtick` cycle through the windows of the focused workspace and of every shared workspace. Picking a window on a shared workspace that isn't shown on a monitor switches to that workspace.
+* With `prevent-focus-stealing = 'cross-workspace'`, an app on a shared workspace may take focus, and Airlock doesn't push it back.
+
+While a shared workspace is focused, both rules cover the workspace you came from, which is the last workspace you focused that isn't shared.
+So `cmd-tab` from the chat app goes back to the work you left, and your other workspaces stay out of the list.
+
+A shared workspace stays alive while it has no windows, like the workspaces in `persistent-workspaces`.
+
+With several monitors, <<assign-workspaces-to-monitors,assign each shared workspace to a side monitor>>.
+The shared apps then stay on screen while the main monitor moves between your other workspaces.
+With one monitor the same configuration still works: the shared workspaces are a `cmd-tab` away from every workspace.
 
 [#multi-monitor-settings]
 === Different settings with more than one monitor
@@ -670,7 +695,7 @@ Apps sometimes activate themselves (a notification, a finished download, a timer
 moves focus to them even when they live on another workspace. Airlock pushes that focus back
 so you stay where you are. The `prevent-focus-stealing` key controls this:
 
-* `cross-workspace` -- block focus changes to a window on another workspace (default)
+* `cross-workspace` -- block focus changes to a window on another workspace (default). <<shared-workspaces,Shared workspaces>> don't count as another workspace
 * `always` -- block every focus change that you didn't trigger yourself, unless the focused workspace has no window
 * `off` -- follow macOS, the original AeroSpace behavior
 

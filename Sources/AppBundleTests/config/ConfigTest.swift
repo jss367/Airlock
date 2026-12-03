@@ -107,6 +107,28 @@ final class ConfigTest: XCTestCase {
         assertEquals(errors.descriptions, ["persistent-workspaces: Contains duplicated workspace names"])
     }
 
+    func testSharedWorkspacesArePersistent() {
+        let (config, errors) = parseConfig(
+            """
+            config-version = 2
+            persistent-workspaces = ['a']
+            shared-workspaces = ['chat', 'a']
+            """,
+        )
+        assertEquals(errors.descriptions, [])
+        assertEquals(Array(config.sharedWorkspaces), ["chat", "a"])
+        assertEquals(Array(config.persistentWorkspaces), ["a", "chat"])
+    }
+
+    func testDuplicatedSharedWorkspaces() {
+        let (_, errors) = parseConfig(
+            """
+            shared-workspaces = ['a', 'a']
+            """,
+        )
+        assertEquals(errors.descriptions, ["shared-workspaces: Contains duplicated workspace names"])
+    }
+
     func testPersistentWorkspacesAreAvailableOnlySinceVersion2() {
         let (_, errors) = parseConfig(
             """
