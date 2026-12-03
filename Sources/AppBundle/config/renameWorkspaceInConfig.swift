@@ -126,6 +126,7 @@ func renameWorkspaceInCommand(_ command: String, from old: String, to new: Strin
 
     var replacements: [Range<String.Index>] = []
     var isWorkspaceCommand = false
+    var isListWindows = false
     var isAtCommandStart = true
     var i = 0
     while i < words.count {
@@ -136,11 +137,13 @@ func renameWorkspaceInCommand(_ command: String, from old: String, to new: Strin
         } else if isAtCommandStart {
             isAtCommandStart = false
             isWorkspaceCommand = workspaceArgCommands.contains(word)
+            isListWindows = word == "list-windows"
         } else if word == "--workspace" {
             // `list-windows --workspace` takes every word up to the next flag, each a comma separated list
             while i + 1 < words.count, !command[words[i + 1]].hasPrefix("-"), !commandSeparators.contains(String(command[words[i + 1]])) {
                 replacements += commaSeparatedMatches(command, words[i + 1], old)
                 i += 1
+                if !isListWindows { break }
             }
         } else if flagsWithValue.contains(word) {
             i += 1

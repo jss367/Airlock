@@ -393,7 +393,7 @@ private func skipParsing<T: Sendable>(_ value: T) -> @Sendable (_ raw: TOMLValue
 }
 
 private func parsePersistentWorkspaces(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<OrderedSet<String>> {
-    parseArrayOfStrings(raw, backtrace)
+    parseWorkspaceNames(raw, backtrace)
         .flatMap { arr in
             let set = arr.toOrderedSet()
             return set.count == arr.count ? .success(set) : .failure(.semantic(backtrace, "Contains duplicated workspace names"))
@@ -468,6 +468,10 @@ private func expandWorkspacesShorthand(
             continue
         }
 
+        if case .failure(let reason) = WorkspaceName.parse(workspaceName) {
+            errors.append(.semantic(entryBacktrace, reason))
+            continue
+        }
         workspaceNames.append(workspaceName)
 
         // Generate focus binding: e.g. "option-a" = "workspace A"
@@ -520,11 +524,12 @@ private func expandWorkspacesShorthand(
     return defaultConfig.modes
 }
 
-private func parseArrayOfStrings(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<[String]> {
+private func parseWorkspaceNames(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<[String]> {
     parseTomlArray(raw, backtrace)
         .flatMap { arr in
             arr.enumerated().mapAllOrFailure { (index, elem) in
-                parseString(elem, backtrace + .index(index))
+                let path = backtrace + .index(index)
+                return parseString(elem, path).flatMap { WorkspaceName.parse($0).toParsedToml(path).map(\.raw) }
             }
         }
 }

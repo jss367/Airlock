@@ -41,6 +41,12 @@ final class RenameWorkspaceInConfigTest: XCTestCase {
             """)
     }
 
+    func testWorkspaceFlagDoesNotConsumeTheMonitorArgument() {
+        let command = "move-workspace-to-monitor --workspace Mail 1"
+        assertEquals(renameWorkspaceInCommand(command, from: "1", to: "7"), command)
+        assertEquals(renameWorkspaceInCommand(command, from: "Mail", to: "Web"), "move-workspace-to-monitor --workspace Web 1")
+    }
+
     func testRenameLeavesShellScriptsIntact() {
         let script = "exec-and-forget echo --workspace 1 && workspace 1"
         let config = """

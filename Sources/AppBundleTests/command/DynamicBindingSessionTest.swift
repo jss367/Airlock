@@ -19,6 +19,31 @@ import XCTest
         activeMode = mainModeId
         resetFocusCacheForTests()
     }
+    func testReusedChordReportsAndRunsTheBindingInTheActiveMode() async throws {
+        let main = HotkeyBinding([.control, .shift], .k, [BindingTargetFixtureCommand(label: "main")], descriptionWithKeyNotation: "ctrl-shift-k")
+        let other = HotkeyBinding([.control, .shift], .k, [BindingTargetFixtureCommand(label: "other")], descriptionWithKeyNotation: "shift-ctrl-k")
+        config.modes = [
+            mainModeId: Mode(bindings: [main.descriptionWithKeyCode: main]),
+            "other": Mode(bindings: [other.descriptionWithKeyCode: other]),
+        ]
+        activeMode = "other"
+
+        let received = expectation(description: "active binding event")
+        let outbox = SubscriberOutbox(send: { event in
+            let data = try! JSONEncoder().encode(event)
+            let fields = try! JSONDecoder().decode([String: String].self, from: data)
+            XCTAssertEqual(fields["mode"], "other")
+            XCTAssertEqual(fields["binding"], "shift-ctrl-k")
+            received.fulfill()
+            return true
+        }, onClose: {})
+        let subscriber = registerSubscriber(outbox, events: [.bindingTriggered])
+        defer { removeSubscriber(subscriber) }
+
+        try await dispatchHotkey(main.descriptionWithKeyCode)
+        await fulfillment(of: [received], timeout: 2)
+        XCTAssertEqual(BindingTargetFixtureCommand.calls, ["other"])
+    }
     func testBindingRemovedByEarlierFakeReloadDoesNotExecuteOldTarget() async throws {
         installFixtureBinding("old")
         try await runHotkeyCommandSession([FakeReloadBindingFixtureCommand(label: nil), parseCommand("trigger-binding option-x --mode main").cmdOrDie])
