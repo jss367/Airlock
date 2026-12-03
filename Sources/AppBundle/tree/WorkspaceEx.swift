@@ -50,3 +50,24 @@ extension Workspace {
             .first
     }
 }
+
+extension Workspace {
+    /// Listed in `shared-workspaces`: its windows are within reach of every workspace
+    @MainActor var isShared: Bool { config.sharedWorkspaces.contains(name) }
+}
+
+/// The workspaces that count as one for `app-switching-scope = 'workspace'` and
+/// `prevent-focus-stealing = 'cross-workspace'`: `workspace` and every shared workspace.
+///
+/// From a shared workspace, the first entry is the workspace the user came from: the workspace
+/// focused last that isn't shared. That keeps the way back open without opening every other workspace.
+/// Before any such workspace was focused (Airlock started on a shared one), the ones shown on a
+/// monitor stand in for it.
+@MainActor func workspacesWithinReach(of workspace: Workspace) -> [Workspace] {
+    if config.sharedWorkspaces.isEmpty { return [workspace] }
+    let shared = config.sharedWorkspaces.map { Workspace.get(byName: $0) }
+    if !workspace.isShared { return [workspace] + shared }
+    let unshared = Workspace.all.filter { !$0.isShared }
+    let cameFrom = unshared.filter { $0.focusRecency > 0 }.max(by: { $0.focusRecency < $1.focusRecency })
+    return (cameFrom.map { [$0] } ?? unshared.filter(\.isVisible)) + shared
+}

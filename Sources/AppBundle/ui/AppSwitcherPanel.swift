@@ -270,12 +270,12 @@ func groupedPreservingOrder<Item, Key: Hashable>(_ items: [Item], by key: (Item)
     return groups
 }
 
-/// The windows the app switching keys cycle through, in tree order. With `all`, workspaces come in
-/// the order the menu bar lists them
+/// The windows the app switching keys cycle through, in tree order. With `workspace`, the shared
+/// workspaces follow the focused one. With `all`, workspaces come in the order the menu bar lists them
 @MainActor
 func appSwitchingWindows(scope: AppSwitchingScope, focusedWorkspace: Workspace) -> [Window] {
     switch scope {
-        case .workspace: focusedWorkspace.allLeafWindowsRecursive
+        case .workspace: workspacesWithinReach(of: focusedWorkspace).flatMap(\.allLeafWindowsRecursive)
         case .all: workspacesForUi().flatMap(\.allLeafWindowsRecursive)
     }
 }

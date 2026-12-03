@@ -43,6 +43,34 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(appSwitchingWindows(scope: .all, focusedWorkspace: a).map(\.windowId), [1, 2])
     }
 
+    func testWorkspaceScopeReachesSharedWorkspaces() {
+        config.sharedWorkspaces = ["chat"]
+        let a = Workspace.get(byName: "a")
+        let b = Workspace.get(byName: "b")
+        let chat = Workspace.get(byName: "chat")
+        let w1 = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        TestWindow.new(id: 2, parent: b.rootTilingContainer)
+        let w3 = TestWindow.new(id: 3, parent: chat.rootTilingContainer)
+        assertTrue(w1.focusWindow())
+
+        assertEquals(appSwitchingWindows(scope: .workspace, focusedWorkspace: a).map(\.windowId), [1, 3])
+        assertEquals(appSwitchingWindows(scope: .workspace, focusedWorkspace: b).map(\.windowId), [2, 3])
+
+        // From the shared workspace, the way back is the workspace the user came from, not every workspace
+        assertTrue(w3.focusWindow())
+        assertEquals(appSwitchingWindows(scope: .workspace, focusedWorkspace: chat).map(\.windowId), [1, 3])
+    }
+
+    func testVisibleWorkspacesStandInBeforeAnyUnsharedWorkspaceWasFocused() {
+        let shown = focus.workspace
+        shown.focusRecency = 0 // As if Airlock had started with the shared workspace focused
+        config.sharedWorkspaces = ["chat"]
+        let chat = Workspace.get(byName: "chat")
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "hidden").rootTilingContainer)
+
+        assertEquals(workspacesWithinReach(of: chat), [shown, chat])
+    }
+
     func testSameAppCyclingCrossesWorkspacesOnlyWithAllScope() async throws {
         let a = Workspace.get(byName: "a")
         let b = Workspace.get(byName: "b")

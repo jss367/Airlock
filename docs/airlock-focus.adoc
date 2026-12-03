@@ -78,7 +78,7 @@ In this mode, `--boundaries` must be `workspace` (the default) and `--boundaries
 
 (app-next|app-prev|same-app-next|same-app-prev)::
 Cycle focus between applications or between windows of the same application.
-By default these stay within the current workspace. With `app-switching-scope = 'all'` they cover every workspace, and focusing a window on another workspace switches to that workspace.
+By default these stay within the current workspace and the xref:guide.adoc#shared-workspaces[shared workspaces]. With `app-switching-scope = 'all'` they cover every workspace, and focusing a window on another workspace switches to that workspace.
 See xref:guide.adoc#app-switching-scope[App switching scope].
 +
 When a binding that holds `cmd` runs `app-next` or `app-prev`, a switcher opens and stays up until `cmd` is released.

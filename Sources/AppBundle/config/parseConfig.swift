@@ -94,6 +94,7 @@ struct Parser<S: ConvenienceCopyable, T>: ParserProtocol {
 private let keyMappingConfigRootKey = "key-mapping"
 private let modeConfigRootKey = "mode"
 private let persistentWorkspacesKey = "persistent-workspaces"
+private let sharedWorkspacesKey = "shared-workspaces"
 private let workspacesShorthandKey = "workspaces"
 
 // For every new config option you add, think:
@@ -128,7 +129,8 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "prevent-focus-stealing": Parser(\.preventFocusStealing, parsePreventFocusStealing),
     "app-switching-scope": Parser(\.appSwitchingScope, parseAppSwitchingScope),
     "accordion-padding": Parser(\.accordionPadding, parseInt),
-    persistentWorkspacesKey: Parser(\.persistentWorkspaces, parsePersistentWorkspaces),
+    persistentWorkspacesKey: Parser(\.persistentWorkspaces, parseUniqueWorkspaceNames),
+    sharedWorkspacesKey: Parser(\.sharedWorkspaces, parseUniqueWorkspaceNames),
 
     "exec": Parser(\.execConfig, parseExecConfig),
 
@@ -280,6 +282,8 @@ func parseCommandOrCommands(_ raw: TOMLValueConvertible) -> Parsed<[any Command]
             + (config.workspaceToMonitorForceAssignment).keys)
             .toOrderedSet()
     }
+    // A shared workspace is reachable from every workspace, so it has to exist even when it's empty
+    config.persistentWorkspaces = config.persistentWorkspaces.union(config.sharedWorkspaces)
 
     if config.enableNormalizationFlattenContainers {
         let containsSplitCommand = config.modes.values.lazy.flatMap { $0.bindings.values }
@@ -392,7 +396,7 @@ private func skipParsing<T: Sendable>(_ value: T) -> @Sendable (_ raw: TOMLValue
     { _, _ in .success(value) }
 }
 
-private func parsePersistentWorkspaces(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<OrderedSet<String>> {
+private func parseUniqueWorkspaceNames(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<OrderedSet<String>> {
     parseArrayOfStrings(raw, backtrace)
         .flatMap { arr in
             let set = arr.toOrderedSet()

@@ -57,6 +57,7 @@ struct Config: ConvenienceCopyable {
     var accordionPadding: Int = 30
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true
     var persistentWorkspaces: OrderedSet<String> = []
+    var sharedWorkspaces: OrderedSet<String> = []
 
     var keyMapping = KeyMapping()
     var execConfig: ExecConfig = ExecConfig()
@@ -92,7 +93,7 @@ enum PreventFocusStealingMode: String, CaseIterable {
 /// Which windows the app switching keys (`focus app-next` and `focus same-app-next`, and their
 /// `prev` twins) cycle through
 enum AppSwitchingScope: String, CaseIterable, Sendable {
-    /// The focused workspace only (default)
+    /// The focused workspace and the `shared-workspaces` (default)
     case workspace
     /// Every workspace. Picking a window on another workspace switches to that workspace
     case all

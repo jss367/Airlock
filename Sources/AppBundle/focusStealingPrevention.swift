@@ -76,9 +76,10 @@ func shouldAllowFocusChange(to newWindow: Window?) -> Bool {
         case .off:
             return true
         case .crossWorkspace:
-            // Block if the new window is on a different workspace
+            // Block if the new window is on a different workspace. Shared workspaces count as
+            // part of the focused one, the same way app switching treats them
             guard let newWorkspace = newWindow.nodeWorkspace else { return true }
-            return newWorkspace == currentFocus.workspace
+            return workspacesWithinReach(of: currentFocus.workspace).contains(newWorkspace)
         case .always:
             // Block if the newly focused window differs from the current one at all
             guard let currentWindow = currentFocus.windowOrNil else { return true }
