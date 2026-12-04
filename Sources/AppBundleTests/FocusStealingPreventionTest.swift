@@ -86,6 +86,23 @@ final class FocusStealingPreventionTest: XCTestCase {
         assertTrue(TestApp.shared.focusedWindow === current)
     }
 
+    /// A shared workspace counts as part of the focused one, in both directions. The other
+    /// workspaces stay protected, and so does everything in `always` mode.
+    func testSharedWorkspaceIsNotAnotherWorkspace() {
+        config.sharedWorkspaces = ["other"]
+        let third = TestWindow.new(id: 4, parent: Workspace.get(byName: "third").rootTilingContainer)
+        assertTrue(shouldAllowFocusChange(to: otherWorkspace))
+        assertEquals(shouldAllowFocusChange(to: third), false)
+
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertEquals(focus.workspace.name, "other")
+        assertTrue(shouldAllowFocusChange(to: current))
+        assertEquals(shouldAllowFocusChange(to: third), false)
+
+        config.preventFocusStealing = .always
+        assertEquals(shouldAllowFocusChange(to: current), false)
+    }
+
     func testAlwaysModePushesBackASameWorkspaceSteal() {
         config.preventFocusStealing = .always
         assertEquals(updateFocusCache(sameWorkspace), false)

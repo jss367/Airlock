@@ -16,6 +16,18 @@ final class RenameWorkspaceInConfigTest: XCTestCase {
             """)
     }
 
+    func testRenamesSharedWorkspaces() {
+        let config = """
+            shared-workspaces = ["chat", "music"]
+            """
+        assertTrue(configStillReferences(parseConfig(config, mergeWithDefaults: false).config, workspace: "chat"))
+        let renamed = renameWorkspaceInConfig(config, from: "chat", to: "talk")
+        assertEquals(renamed, """
+            shared-workspaces = ["talk", "music"]
+            """)
+        assertTrue(!configStillReferences(parseConfig(renamed, mergeWithDefaults: false).config, workspace: "chat"))
+    }
+
     func testRenamesCommandArgumentsWithEitherQuoteAndFlags() {
         let config = """
             [mode.main.binding]

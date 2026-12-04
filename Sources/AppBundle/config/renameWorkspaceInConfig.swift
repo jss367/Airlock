@@ -1,7 +1,7 @@
 import Foundation
 
 /// Rewrites the config text so references to workspace `old` name `new` instead. Covers:
-/// - entries of `persistent-workspaces` and the `workspace` matcher of `[[on-window-detected]]`
+/// - entries of `persistent-workspaces` and `shared-workspaces`, and the `workspace` matcher of `[[on-window-detected]]`
 /// - keys of `[workspaces.names]` and `[workspace-to-monitor-force-assignment]` (their values are
 ///   keys and monitor patterns, so they stay as they are)
 /// - the workspace argument of `workspace`, `move-node-to-workspace` and `summon-workspace`, and the
@@ -78,6 +78,7 @@ func configStillReferences(_ config: Config, workspace name: String) -> Bool {
         config.afterStartupCommand + config.onFocusChanged + config.onFocusedMonitorChanged + config.onModeChanged +
         config.onWindowDetected.flatMap { $0.rawRun ?? [] }
     return config.persistentWorkspaces.contains(name) ||
+        config.sharedWorkspaces.contains(name) ||
         config.workspaceToMonitorForceAssignment[name] != nil ||
         config.onWindowDetected.contains { $0.matcher.workspace == name } ||
         commands.contains { command in
@@ -93,7 +94,7 @@ private enum TomlField { case workspaceName, commands, other }
 
 private func tomlField(table: String, key: String) -> TomlField {
     switch true {
-        case table.isEmpty && key == "persistent-workspaces": .workspaceName
+        case table.isEmpty && (key == "persistent-workspaces" || key == "shared-workspaces"): .workspaceName
         case table == "on-window-detected" && key == "if.workspace": .workspaceName
         case table == "on-window-detected.if" && key == "workspace": .workspaceName
         case table.isEmpty && rootCommandKeys.contains(key): .commands

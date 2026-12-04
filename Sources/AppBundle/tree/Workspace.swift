@@ -35,6 +35,8 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
     nonisolated private var nameLogicalSegments: StringLogicalSegments
     /// `assignedMonitorPoint` must be interpreted only when the workspace is invisible
     fileprivate var assignedMonitorPoint: CGPoint? = nil
+    /// When this workspace last gained focus, as a `focusRecencyCounter` value. 0 if never focused
+    var focusRecency: UInt64 = 0
 
     @MainActor
     private init(_ name: String) {
