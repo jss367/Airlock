@@ -72,22 +72,11 @@ extension HotKey {
 @MainActor private func registerHotkeys(for targetMode: String?) {
     let targetBindings = bindingsToRegister(for: targetMode)
     for binding in targetBindings.values where !hotkeys.keys.contains(binding.descriptionWithKeyCode) {
-        hotkeys[binding.descriptionWithKeyCode] = HotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: {
+        let combo = binding.descriptionWithKeyCode
+        hotkeys[combo] = HotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: {
             Task {
-                // Mode commands may still run after an intentional Pause in a command sequence.
-                if let activeMode = hotkeyDispatchMode {
-                    markUserInitiatedFocusChange()
-                    broadcastEvent(.bindingTriggered(
-                        mode: activeMode,
-                        binding: binding.descriptionWithKeyNotation,
-                    ))
-                    await withErrorReporting("Running a keyboard shortcut", userMessage: "Airlock could not complete the keyboard shortcut.") {
-                        try await runHotkeyCommandSession(
-                            config.modes[activeMode]?.bindings[binding.descriptionWithKeyCode]?.commands ?? [],
-                            modifiers: binding.modifiers,
-                            mode: activeMode,
-                        )
-                    }
+                await withErrorReporting("Running a keyboard shortcut", userMessage: "Airlock could not complete the keyboard shortcut.") {
+                    try await dispatchHotkey(combo)
                 }
             }
         })
@@ -106,6 +95,17 @@ extension HotKey {
         }
     }
     syncNativeAppSwitcherKeys()
+}
+
+/// The registration survives mode changes, so resolve the physical chord when the key is pressed.
+@MainActor
+func dispatchHotkey(_ combo: String) async throws {
+    guard !isRecordingShortcut, let mode = hotkeyDispatchMode,
+          let binding = config.modes[mode]?.bindings[combo], binding.isActive(in: config),
+          sessionCoordinator.isEnabled || binding.isEnableOnly else { return }
+    markUserInitiatedFocusChange()
+    broadcastEvent(.bindingTriggered(mode: mode, binding: binding.descriptionWithKeyNotation))
+    try await runHotkeyCommandSession(binding.commands, modifiers: binding.modifiers, mode: mode)
 }
 
 /// The native app switcher hotkeys that Airlock's registered hotkeys sit on. See `NativeAppSwitcherKeys`
@@ -153,7 +153,7 @@ func pausedBindings() -> [String: HotkeyBinding] {
 /// Drops the bindings whose feature is switched off, so their keys go back to macOS.
 /// Workspace app switching requires window management; other bindings use `enable-keyboard-shortcuts`.
 func activeBindings(_ bindings: [String: HotkeyBinding], _ config: Config) -> [String: HotkeyBinding] {
-    bindings.filter { $0.value.isAppSwitching ? config.enableWindowManagement && config.enableWorkspaceAppSwitching : config.enableKeyboardShortcuts }
+    bindings.filter { $0.value.isActive(in: config) }
 }
 
 struct HotkeyBinding: Equatable, Sendable {
@@ -175,6 +175,10 @@ struct HotkeyBinding: Equatable, Sendable {
             ? keyCode.toString()
             : modifiers.toString() + "-" + keyCode.toString()
         self.descriptionWithKeyNotation = descriptionWithKeyNotation
+    }
+
+    func isActive(in config: Config) -> Bool {
+        isAppSwitching ? config.enableWindowManagement && config.enableWorkspaceAppSwitching : config.enableKeyboardShortcuts
     }
 
     /// Runs only `enable` commands, so it stays registered while Airlock is paused.

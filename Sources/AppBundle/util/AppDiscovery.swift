@@ -2,7 +2,6 @@ import AppKit
 
 struct InstalledApp: Hashable {
     let name: String
-    let bundleIdentifier: String?
     let url: URL
     let icon: NSImage
 
@@ -18,7 +17,7 @@ struct InstalledApp: Hashable {
 @MainActor
 func discoverInstalledApps() -> [InstalledApp] {
     scanInstalledApps().map {
-        InstalledApp(name: $0.name, bundleIdentifier: $0.bundleIdentifier, url: $0.url, icon: NSWorkspace.shared.icon(forFile: $0.url.path))
+        InstalledApp(name: $0.name, url: $0.url, icon: NSWorkspace.shared.icon(forFile: $0.url.path))
     }
 }
 

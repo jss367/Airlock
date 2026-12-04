@@ -5,9 +5,11 @@ struct SummonAppCommand: Command {
     let args: SummonAppCmdArgs
     /*conforms*/ let shouldResetClosedWindowsCache = true
 
-    func run(_ env: CmdEnv, _ io: CmdIo) -> Bool {
+    func run(_ env: CmdEnv, _ io: CmdIo) async throws -> Bool {
         let appName = args.appName.val
-        let installedApps = discoverInstalledApps()
+        let installedApps = await discoverInstalledAppInfo()
+        try Task.checkCancellation()
+        try validateInheritedEnableIntent()
 
         guard let installedApp = installedApps.first(where: { $0.name.localizedCaseInsensitiveCompare(appName) == .orderedSame }) else {
             return io.err("App '\(appName)' not found among installed applications")
@@ -45,7 +47,7 @@ struct SummonAppCommand: Command {
         return true
     }
 
-    private func launchNewInstance(_ app: InstalledApp) {
+    private func launchNewInstance(_ app: InstalledAppInfo) {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         // Without this, a running app is only re-activated and no new window appears

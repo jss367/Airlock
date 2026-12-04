@@ -4,6 +4,23 @@ import XCTest
 
 @MainActor
 final class ConfigTest: XCTestCase {
+    func testReservedWorkspaceNamesAreRejectedAtTheirDeclaration() {
+        let (parsed, errors) = parseConfig("""
+            config-version = 2
+            inherit-default-bindings = false
+            persistent-workspaces = ["Mail", "prev"]
+            [workspaces.names]
+            next = "n"
+            Work = "w"
+            """)
+        assertEquals(errors, [
+            .semantic(.rootKey("persistent-workspaces") + .index(1), "'prev' is a reserved workspace name"),
+            .semantic(.rootKey("workspaces") + .key("names") + .key("next"), "'next' is a reserved workspace name"),
+        ])
+        assertEquals(Array(parsed.persistentWorkspaces), ["Work"])
+        XCTAssertNil(parsed.modes[mainModeId]?.bindings["option-n"])
+    }
+
     func testParseI3Config() {
         let toml = try! String(contentsOf: projectRoot.appending(component: "docs/config-examples/i3-like-config-example.toml"), encoding: .utf8)
         let (i3Config, errors) = parseConfig(toml)
