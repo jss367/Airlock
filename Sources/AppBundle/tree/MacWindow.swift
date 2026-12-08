@@ -70,6 +70,7 @@ final class MacWindow: Window {
         }, progress: pendingDetection, callbacks: detectionCallbacks)
         pendingDetection.finished = true
         detectionCallbacks = nil
+        focusIfSummonedWindow(self)
     }
 
     // var description: String {

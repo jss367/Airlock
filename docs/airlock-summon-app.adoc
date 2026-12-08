@@ -9,7 +9,7 @@ include::util/man-attributes.adoc[]
 == Synopsis
 [verse]
 // tag::synopsis[]
-airlock summon-app [-h|--help] [--new-window] <app-name>
+airlock summon-app [-h|--help] [--new-window|--new-window-if-absent] <app-name>
 
 // end::synopsis[]
 
@@ -23,11 +23,21 @@ If the app is running and has a window on the current workspace, focus it.
 If the app is running but its windows are on another workspace, move one to the current workspace.
 If the app is not running, launch it.
 
+Moving a window suits apps that keep a single window, such as a music player or a chat app.
+For apps whose windows belong to one project, such as an editor, a terminal, or a browser, use `--new-window-if-absent`.
+It focuses the app's window on the current workspace if there is one, and otherwise opens a new window there.
+Windows on other workspaces stay where they are.
+
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]
 
 -h, --help:: Print help
 --new-window:: Always launch a new instance of the application instead of summoning an existing window.
+--new-window-if-absent::
+If the app has no window on the current workspace, open a new window instead of moving one from another workspace.
+Airlock opens the window by choosing *New Window* from the app's menu bar, and focuses it when it appears.
+The command fails if the running app has no *New Window* menu item.
+If the app is not running, Airlock launches it.
 
 // =========================================================== Arguments
 include::./util/conditional-arguments-header.adoc[]

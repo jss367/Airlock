@@ -32,6 +32,20 @@ final class SummonAppCommandTest: XCTestCase {
         testParseCommandSucc("summon-app --new-window Terminal", expected)
     }
 
+    func testParseWithNewWindowIfAbsentFlag() {
+        var expected = SummonAppCmdArgs(rawArgs: [])
+        expected.appName = .initialized("Visual Studio Code")
+        expected.newWindowIfAbsent = true
+        testParseCommandSucc("summon-app --new-window-if-absent \"Visual Studio Code\"", expected)
+    }
+
+    func testParseRejectsBothNewWindowFlags() {
+        assertEquals(
+            parseCommand("summon-app --new-window --new-window-if-absent Terminal").errorOrNil,
+            "ERROR: Conflicting options: --new-window, --new-window-if-absent",
+        )
+    }
+
     func testParseNewWindowDefaultFalse() {
         var expected = SummonAppCmdArgs(rawArgs: [])
         expected.appName = .initialized("Safari")
