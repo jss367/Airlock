@@ -110,6 +110,37 @@ final class UnmanagedWindowsTest: XCTestCase {
         assertEquals(windowPositionOnMonitor(oversized, from: source, to: destination), CGPoint(x: 2000, y: 0))
     }
 
+    func testPauseBringsBackFloatingWindowLeftInCorner() async throws {
+        let original = sessionCoordinator.isEnabled
+        defer { sessionCoordinator.setEnabled(original) }
+        sessionCoordinator.setEnabled(false)
+        // Where hideInCorner leaves a window, although this Airlock process never hid it
+        let stranded = TestWindow.new(id: 1, parent: focus.workspace, rect: Rect(topLeftX: 1919, topLeftY: 1079, width: 800, height: 600))
+        let onScreen = Rect(topLeftX: 100, topLeftY: 120, width: 600, height: 400)
+        let visible = TestWindow.new(id: 2, parent: focus.workspace, rect: onScreen)
+
+        try await layoutWorkspaces()
+
+        assertEquals(stranded._rect, Rect(topLeftX: 1120, topLeftY: 480, width: 800, height: 600))
+        assertEquals(visible._rect, onScreen)
+    }
+
+    func testWindowShowingAGrabbableSliverStaysPut() {
+        let monitor = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
+        let partlyOffRight = Rect(topLeftX: 1870, topLeftY: 200, width: 800, height: 600)
+        assertEquals(strandedWindowTopLeftOnScreen(partlyOffRight, monitors: [monitor]), nil)
+    }
+
+    func testStrandedWindowGoesToNearestCornerOfTheMonitorShowingIt() {
+        let left = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 700)
+        let right = Rect(topLeftX: 1920, topLeftY: 0, width: 1000, height: 800)
+        // The bottom-left hiding corner of the right monitor leaves a one-point sliver on it
+        let window = Rect(topLeftX: 1921 - 800, topLeftY: 799, width: 800, height: 600)
+        assertEquals(strandedWindowTopLeftOnScreen(window, monitors: [left, right]), CGPoint(x: 1920, y: 200))
+        let offEverything = Rect(topLeftX: 5000, topLeftY: 300, width: 400, height: 300)
+        assertEquals(strandedWindowTopLeftOnScreen(offEverything, monitors: [left, right]), CGPoint(x: 2520, y: 300))
+    }
+
     func testMoveNodeToWorkspaceFailsInsteadOfBeingUndone() async throws {
         config.enableWindowManagement = false
         let workspace = focus.workspace
