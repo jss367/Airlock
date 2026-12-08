@@ -8,12 +8,17 @@ final class TestApp: AbstractApp {
     let execPath: String? = nil
     let bundlePath: String? = nil
     @MainActor
-    static let shared = TestApp()
+    static let shared = TestApp(pid: 0, bundleId: "dev.airlock.test-app")
+    /// A second app, for tests where it matters which app a window belongs to
+    @MainActor
+    static let other = TestApp(pid: 1, bundleId: "dev.airlock.other-test-app")
+    @MainActor
+    static var all: [TestApp] { [shared, other] }
 
-    private init() {
-        self.pid = 0
-        self.rawAppBundleId = "dev.airlock.test-app"
-        self.name = rawAppBundleId
+    private init(pid: Int32, bundleId: String) {
+        self.pid = pid
+        self.rawAppBundleId = bundleId
+        self.name = bundleId
     }
 
     var _windows: [Window] = []

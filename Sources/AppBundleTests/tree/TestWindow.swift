@@ -7,16 +7,16 @@ final class TestWindow: Window, CustomStringConvertible {
     var duringGetAxRect: (@MainActor () -> ())? = nil
 
     @MainActor
-    private init(_ id: UInt32, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
+    private init(_ id: UInt32, _ app: TestApp, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
         _rect = rect
-        super.init(id: id, TestApp.shared, lastFloatingSize: rect.map { CGSize(width: $0.width, height: $0.height) }, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
+        super.init(id: id, app, lastFloatingSize: rect.map { CGSize(width: $0.width, height: $0.height) }, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
     }
 
     @discardableResult
     @MainActor
-    static func new(id: UInt32, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat = 1, rect: Rect? = nil) -> TestWindow {
-        let wi = TestWindow(id, parent, adaptiveWeight, rect)
-        TestApp.shared._windows.append(wi)
+    static func new(id: UInt32, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat = 1, rect: Rect? = nil, app: TestApp = .shared) -> TestWindow {
+        let wi = TestWindow(id, app, parent, adaptiveWeight, rect)
+        app._windows.append(wi)
         return wi
     }
 
@@ -26,8 +26,9 @@ final class TestWindow: Window, CustomStringConvertible {
 
     @MainActor
     override func nativeFocus() {
-        appForTests = TestApp.shared
-        TestApp.shared.focusedWindow = self
+        let app = app as! TestApp
+        appForTests = app
+        app.focusedWindow = self
     }
 
     override func closeAxWindow() {

@@ -36,8 +36,13 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             _ = nativeFocused?.focusWindow()
             focusEvents.lastKnownNativeFocusedWindowId = nativeFocused?.windowId
         } else {
-            // Refocus the previously focused window to resist the steal
-            if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
+            if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
+                // The app was activated, and macOS picked its window on another workspace. Give the
+                // activation the app's window on this workspace instead
+                _ = sameAppWindow.focusWindow()
+                sameAppWindow.nativeFocus()
+            } else if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
+                // Refocus the previously focused window to resist the steal
                 currentWindow.nativeFocus()
             } else if let shownWindow = focus.workspace.mostRecentShownWindow {
                 // Refocusing a window of a hidden app would unhide it and undo the user's cmd-h.

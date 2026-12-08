@@ -5,6 +5,7 @@ import XCTest
 /// `prevent-focus-stealing` decides, for every focus change macOS reports, whether Airlock follows it
 /// or pushes focus back. Each test starts with window 1 focused on workspace "focused", window 2 on
 /// the same workspace, and window 3 on workspace "other", with macOS already reporting window 1.
+/// Windows 1 and 2 belong to one app, and window 3 to another.
 @MainActor
 final class FocusStealingPreventionTest: XCTestCase {
     private var current: Window!
@@ -16,7 +17,7 @@ final class FocusStealingPreventionTest: XCTestCase {
         let focused = Workspace.get(byName: "focused").rootTilingContainer
         current = TestWindow.new(id: 1, parent: focused)
         sameWorkspace = TestWindow.new(id: 2, parent: focused)
-        otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer)
+        otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer, app: .other)
         check(current.focusWindow())
         _ = updateFocusCache(current)
     }
@@ -127,7 +128,7 @@ final class FocusStealingPreventionTest: XCTestCase {
     /// An app that keeps grabbing focus gets pushed back every time, not only the first.
     func testRepeatedStealIsPushedBackEachTime() {
         assertEquals(updateFocusCache(otherWorkspace), false)
-        TestApp.shared.focusedWindow = otherWorkspace
+        otherWorkspace.nativeFocus()
         assertEquals(updateFocusCache(otherWorkspace), false)
         assertTrue(TestApp.shared.focusedWindow === current)
         assertTrue(focus.windowOrNil === current)
@@ -166,10 +167,10 @@ final class FocusStealingPreventionTest: XCTestCase {
     func testCrossWorkspaceStealAfterHidingTheLastShownWindowDoesNotRefocusIt() {
         (current as! TestWindow).isMacosAppHiddenForTests = true
         (sameWorkspace as! TestWindow).isMacosAppHiddenForTests = true
-        TestApp.shared.focusedWindow = otherWorkspace
+        otherWorkspace.nativeFocus()
         assertEquals(updateFocusCache(otherWorkspace), false)
         assertEquals(focus.workspace.name, "focused")
-        assertTrue(TestApp.shared.focusedWindow === otherWorkspace)
+        assertTrue(appForTests === TestApp.other)
     }
 
     /// In `always` mode, the app macOS picks after cmd-h is followed when it's on the same workspace.
@@ -185,6 +186,62 @@ final class FocusStealingPreventionTest: XCTestCase {
     func testAutomaticUnhideKeepsPushingBackToTheHiddenWindow() {
         config.automaticallyUnhideMacosHiddenApps = true
         (current as! TestWindow).isMacosAppHiddenForTests = true
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === current)
+        assertTrue(TestApp.shared.focusedWindow === current)
+    }
+
+    /// Activating an app from a launcher makes macOS focus the app's last key window, which can be on
+    /// another workspace. When the app also has a window here, the activation lands on that one.
+    func testStealByAnAppWithAWindowHereFocusesThatWindow() {
+        let otherAppHere = TestWindow.new(id: 4, parent: Workspace.get(byName: "focused").rootTilingContainer, app: .other)
+        otherWorkspace.nativeFocus()
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === otherAppHere)
+        assertEquals(focus.workspace.name, "focused")
+        assertTrue(appForTests === TestApp.other)
+        assertTrue(TestApp.other.focusedWindow === otherAppHere)
+        // The window macOS picked still asked for focus
+        assertEquals(focusAttention.pending.map(\.windowId), [otherWorkspace.windowId])
+        // macOS then reports the redirected window, which is now an ordinary same-workspace change
+        assertTrue(updateFocusCache(otherAppHere))
+        assertTrue(focus.windowOrNil === otherAppHere)
+    }
+
+    /// Of the app's windows here, the one focused most recently takes the activation.
+    func testRedirectPicksTheAppsMostRecentWindowHere() {
+        let focused = Workspace.get(byName: "focused").rootTilingContainer
+        let older = TestWindow.new(id: 4, parent: focused, app: .other)
+        let newer = TestWindow.new(id: 5, parent: focused, app: .other)
+        check(older.focusWindow())
+        check(newer.focusWindow())
+        check(current.focusWindow())
+        _ = updateFocusCache(current)
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === newer)
+    }
+
+    /// An app window on a shared workspace is within reach, so it takes the activation too.
+    func testRedirectReachesASharedWorkspace() {
+        config.sharedWorkspaces = ["shared"]
+        let onShared = TestWindow.new(id: 4, parent: Workspace.get(byName: "shared").rootTilingContainer, app: .other)
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === onShared)
+    }
+
+    /// A window of an app that macOS keeps hidden (cmd-h) can't take the activation.
+    func testRedirectSkipsAHiddenWindow() {
+        let hidden = TestWindow.new(id: 4, parent: Workspace.get(byName: "focused").rootTilingContainer, app: .other)
+        hidden.isMacosAppHiddenForTests = true
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === current)
+        assertTrue(TestApp.shared.focusedWindow === current)
+    }
+
+    /// `always` blocks focus changes within the workspace too, so it never redirects.
+    func testAlwaysModeDoesNotRedirect() {
+        config.preventFocusStealing = .always
+        _ = TestWindow.new(id: 4, parent: Workspace.get(byName: "focused").rootTilingContainer, app: .other)
         assertEquals(updateFocusCache(otherWorkspace), false)
         assertTrue(focus.windowOrNil === current)
         assertTrue(TestApp.shared.focusedWindow === current)
