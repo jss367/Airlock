@@ -130,7 +130,7 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertEqual(workspace.floatingWindows.map(\.windowId), [6])
     }
 
-    func testFullscreenTiledWindowComesBackWithItsSiblingsWeight() throws {
+    func testFullscreenTiledWindowComesBackWithItsSiblingsWeight() {
         let workspace = Workspace.get(byName: name + "_fullscreenWeight")
         let root = workspace.rootTilingContainer
         let sibling = TestWindow.new(id: 8, parent: root)
