@@ -90,6 +90,21 @@ func shouldAllowFocusChange(to newWindow: Window?) -> Bool {
     }
 }
 
+/// The window to focus in place of a blocked `cross-workspace` steal by `stealer`'s app.
+///
+/// Activating an app (from Raycast, Spotlight, or an app calling activate()) makes macOS focus the
+/// app's last key window, wherever it is. When the app also has a window within reach of the
+/// focused workspace, `cross-workspace` would allow focusing that one anyway, so the activation
+/// lands there instead of being pushed back. `always` blocks every change, so it never redirects.
+@MainActor
+func sameAppWindowWithinReach(of stealer: Window) -> Window? {
+    guard config.activePreventFocusStealing == .crossWorkspace else { return nil }
+    return workspacesWithinReach(of: focus.workspace)
+        .flatMap(\.allLeafWindowsRecursive)
+        .filter { $0.app.pid == stealer.app.pid && $0.layoutReason == .standard && !$0.staysHiddenByMacos }
+        .max(by: { $0.focusRecency < $1.focusRecency })
+}
+
 extension Window {
     /// The window's app is hidden by macOS (cmd-h), and Airlock isn't going to unhide it. Focusing the
     /// window would activate the app and undo the hide

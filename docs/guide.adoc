@@ -699,6 +699,11 @@ so you stay where you are. The `prevent-focus-stealing` key controls this:
 * `always` -- block every focus change that you didn't trigger yourself, unless the focused workspace has no window
 * `off` -- follow macOS, the original AeroSpace behavior
 
+With `cross-workspace`, an app that has a window on the focused workspace may still come forward
+there. When an app is activated (from a launcher such as Raycast or Spotlight, or by the app itself)
+and macOS picks its window on another workspace, Airlock focuses the app's most recently focused
+window on your workspace instead. The window macOS picked is still marked as wanting attention.
+
 Focus changes you trigger yourself (a hotkey, a CLI command, or a mouse click) open a short grace
 window during which focus may move anywhere. For clicks, the window opens as soon as you press
 any mouse button and opens again when you release the left button, so clicking another

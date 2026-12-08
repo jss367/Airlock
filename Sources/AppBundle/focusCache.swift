@@ -41,8 +41,14 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             let previousWindow = previous.windowOrNil
             var restoreAction = "none"
             var restoreTarget: Window? = nil
-            // Refocus the previously focused window to resist the steal
-            if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
+            if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
+                // The app was activated, and macOS picked its window on another workspace. Give the
+                // activation the app's window on this workspace instead
+                _ = sameAppWindow.focusWindow()
+                sameAppWindow.nativeFocus()
+                (restoreAction, restoreTarget) = ("same-app-window", sameAppWindow)
+            } else if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
+                // Refocus the previously focused window to resist the steal
                 currentWindow.nativeFocus()
                 (restoreAction, restoreTarget) = ("window", currentWindow)
             } else if let shownWindow = focus.workspace.mostRecentShownWindow {

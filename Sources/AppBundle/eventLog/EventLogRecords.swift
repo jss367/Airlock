@@ -22,7 +22,7 @@ struct FocusBlockedRecord: Encodable, Sendable {
     let previousWindowId: UInt32?
     let previousAppBundleId: String?
     let previousWorkspace: String
-    /// `window`, `recent-shown-window`, `airlock`, or `none`: the branch `updateFocusCache` took
+    /// `same-app-window`, `window`, `recent-shown-window`, `airlock`, or `none`: the branch `updateFocusCache` took
     let restoreAction: String
     let restoreTargetWindowId: UInt32?
     let restoreTargetAppBundleId: String?

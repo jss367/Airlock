@@ -36,8 +36,10 @@ func setUpWorkspacesForTests() {
     check(focus.workspace === Workspace.all.singleOrNil(), Workspace.all.map(\.description).joined(separator: ", "))
     check(mainMonitor.setActiveWorkspace(focus.workspace))
 
-    TestApp.shared.focusedWindow = nil
-    TestApp.shared.windows = []
+    for app in TestApp.all {
+        app.focusedWindow = nil
+        app.windows = []
+    }
     _prevFocusedWorkspaceName = nil
     resetFocusStateForTests()
 }
