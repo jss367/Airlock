@@ -37,6 +37,7 @@ include::./util/conditional-options-header.adoc[]
 If the app has no window on the current workspace, open a new window instead of moving one from another workspace.
 Airlock opens the window by choosing *New Window* from the app's menu bar, and focuses it when it appears.
 The command fails if the running app has no *New Window* menu item.
+Airlock matches the English title, so the command also fails for an app running in another language.
 If the app is not running, Airlock launches it.
 
 // =========================================================== Arguments

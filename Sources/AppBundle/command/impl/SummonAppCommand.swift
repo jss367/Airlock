@@ -54,6 +54,8 @@ struct SummonAppCommand: Command {
     /// workspaces. The window lands on the focused workspace when Airlock detects it.
     @MainActor
     private func openNewWindow(appName: String, pids: Set<pid_t>, on workspace: Workspace, io: CmdIo) async throws -> Bool {
+        // The title is English only. Menu items carry no locale-independent action name in Accessibility, and the
+        // shortcut differs between apps (Cmd+N in Chrome, Shift+Cmd+N in VS Code), so it can't stand in for the title.
         let apps = pids.sorted().compactMap { MacApp.allAppsMap[$0] }
         for app in apps {
             // Set before pressing: the new window can be detected as soon as this task suspends.
@@ -61,7 +63,7 @@ struct SummonAppCommand: Command {
             if try await app.pressMenuBarItem(titled: "New Window") { return true }
         }
         summonedWindowRequest = nil
-        return io.err("\(appName) has no enabled 'New Window' menu item")
+        return io.err("\(appName) has no enabled menu item titled 'New Window' (the title must be in English)")
     }
 
     private func launchNewInstance(_ app: InstalledAppInfo) {
