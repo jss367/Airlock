@@ -424,3 +424,31 @@ extension AXObserver {
         return AXObserverCreate(pid, handler, &observer) == .success ? observer : nil
     }
 }
+
+/// Searches one level of menus under the app's menu bar, so "New Window" is found under File in most apps and
+/// under Shell in iTerm2.
+func pressAxMenuBarItem(app: AXUIElement, titled title: String) -> Bool {
+    if serverArgs.isReadOnly { return false }
+    for menuBar in axElements(app, kAXMenuBarAttribute) {
+        for menuBarItem in axElements(menuBar, kAXChildrenAttribute) {
+            for menu in axElements(menuBarItem, kAXChildrenAttribute) {
+                for item in axElements(menu, kAXChildrenAttribute)
+                    where item.get(Ax.titleAttr)?.localizedCaseInsensitiveCompare(title) == .orderedSame
+                {
+                    if item.get(Ax.enabledAttr) == false { continue }
+                    if AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return true }
+                }
+            }
+        }
+    }
+    return false
+}
+
+/// Reads an attribute that holds one element or an array of elements.
+private func axElements(_ element: AXUIElement, _ key: String) -> [AXUIElement] {
+    var raw: AnyObject?
+    guard AXUIElementCopyAttributeValue(element, key as CFString, &raw) == .success, let raw else { return [] }
+    let elementTypeId = AXUIElementGetTypeID()
+    if CFGetTypeID(raw) == elementTypeId { return [raw as! AXUIElement] }
+    return (raw as? [AnyObject])?.compactMap { CFGetTypeID($0) == elementTypeId ? ($0 as! AXUIElement) : nil } ?? []
+}

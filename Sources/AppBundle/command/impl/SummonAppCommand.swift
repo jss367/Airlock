@@ -34,6 +34,9 @@ struct SummonAppCommand: Command {
             let currentWorkspace = focus.workspace
             let windowOnCurrentWs = appWindows.first { $0.nodeWorkspace == currentWorkspace }
 
+            if args.newWindowIfAbsent && windowOnCurrentWs == nil {
+                return try await openNewWindow(appName: appName, pids: runningPids, on: currentWorkspace, io: io)
+            }
             if let window = windowOnCurrentWs ?? appWindows.first {
                 return summonAppWindow(window, to: currentWorkspace, io: io)
             } else {
@@ -45,6 +48,22 @@ struct SummonAppCommand: Command {
         }
 
         return true
+    }
+
+    /// Asks the running app for a new window through its menu bar, so the app's other windows stay on their
+    /// workspaces. The window lands on the focused workspace when Airlock detects it.
+    @MainActor
+    private func openNewWindow(appName: String, pids: Set<pid_t>, on workspace: Workspace, io: CmdIo) async throws -> Bool {
+        // The title is English only. Menu items carry no locale-independent action name in Accessibility, and the
+        // shortcut differs between apps (Cmd+N in Chrome, Shift+Cmd+N in VS Code), so it can't stand in for the title.
+        let apps = pids.sorted().compactMap { MacApp.allAppsMap[$0] }
+        for app in apps {
+            // Set before pressing: the new window can be detected as soon as this task suspends.
+            summonedWindowRequest = SummonedWindowRequest(pid: app.pid, workspace: workspace, deadline: .now + summonedWindowTimeout)
+            if try await app.pressMenuBarItem(titled: "New Window") { return true }
+        }
+        summonedWindowRequest = nil
+        return io.err("\(appName) has no enabled menu item titled 'New Window' (the title must be in English)")
     }
 
     private func launchNewInstance(_ app: InstalledAppInfo) {
@@ -70,4 +89,31 @@ func summonAppWindow(_ window: Window, to workspace: Workspace, io: CmdIo) -> Bo
     _ = window.bindAsFloatingWindow(to: workspace)
     _ = window.focusWindow()
     return true
+}
+
+/// A window that summon-app asked an app to open. Airlock focuses it when it appears, because an app that isn't
+/// frontmost can open the window behind the focused one.
+struct SummonedWindowRequest {
+    let pid: pid_t
+    let workspace: Workspace
+    let deadline: Date
+}
+
+let summonedWindowTimeout: TimeInterval = 5
+@MainActor var summonedWindowRequest: SummonedWindowRequest? = nil
+
+/// Called once for each newly detected window, after on-window-detected callbacks have run.
+@MainActor
+func focusIfSummonedWindow(_ window: Window, now: Date = .now) {
+    guard let request = summonedWindowRequest else { return }
+    if now >= request.deadline {
+        summonedWindowRequest = nil
+        return
+    }
+    guard window.app.pid == request.pid else { return }
+    summonedWindowRequest = nil
+    // Skip if a callback moved the window away or the user has left the workspace since summoning.
+    guard window.nodeWorkspace == request.workspace, focus.workspace == request.workspace else { return }
+    _ = window.focusWindow()
+    window.nativeFocus()
 }

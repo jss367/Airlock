@@ -7,10 +7,15 @@ public struct SummonAppCmdArgs: CmdArgs {
         help: summon_app_help_generated,
         flags: [
             "--new-window": trueBoolFlag(\.newWindow),
+            "--new-window-if-absent": trueBoolFlag(\.newWindowIfAbsent),
         ],
         posArgs: [newMandatoryPosArgParser(\.appName, consumeStrCliArg, placeholder: "<app-name>")],
+        conflictingOptions: [
+            ["--new-window", "--new-window-if-absent"],
+        ],
     )
 
     public var appName: Lateinit<String> = .uninitialized
     public var newWindow: Bool = false
+    public var newWindowIfAbsent: Bool = false
 }

@@ -103,7 +103,7 @@ Assign these commands in a gesture tool that can run shell commands. Use the ful
 [#open-a-new-window-with-applescript]
 == Open a new window with AppleScript
 
-Use xref:commands.adoc#summon-app[summon-app] to bring an app to the current workspace. When you specifically need a new Safari or Terminal window, you can use AppleScript:
+Use xref:commands.adoc#summon-app[summon-app] to bring an app to the current workspace. For an app whose windows belong to one project, `summon-app --new-window-if-absent` focuses the app's window on the current workspace, or opens a new one if there isn't one. When you always want a new Safari or Terminal window, you can use AppleScript:
 
 Opening *a new window* of a program that can support multiple windows (such as Safari or Terminal.app) can be accomplished with an AppleScript inlined in `airlock.toml` as follows:
 

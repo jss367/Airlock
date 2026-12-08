@@ -73,7 +73,7 @@ airlock -h;
 
     | summon-workspace [--fail-if-noop] <workspace> [--fail-if-noop]
 
-    | summon-app [--new-window] <app_name> [--new-window]
+    | summon-app [--new-window|--new-window-if-absent] <app_name> [--new-window|--new-window-if-absent]
 
     | trigger-binding <binding> --mode <mode_id>
     | trigger-binding --mode <mode_id> <binding>

@@ -181,6 +181,14 @@ final class MacApp: AbstractApp {
         }
     }
 
+    /// Presses the first enabled item with this title in the app's menu bar menus (File, Shell, and so on).
+    /// Returns false if the app has no such item or the press fails.
+    func pressMenuBarItem(titled title: String) async throws -> Bool {
+        try await thread?.runInLoop { [axApp] job in
+            pressAxMenuBarItem(app: axApp.threadGuarded, titled: title)
+        } ?? false
+    }
+
     func getAxWindowsCount() async throws -> Int? {
         try await thread?.runInLoop { [axApp] job in
             axApp.threadGuarded.get(Ax.windowsAttr)?.count

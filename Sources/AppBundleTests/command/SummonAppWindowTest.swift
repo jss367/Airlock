@@ -6,6 +6,7 @@ import XCTest
 final class SummonAppWindowTest: XCTestCase {
     override func setUp() async throws {
         setUpWorkspacesForTests()
+        summonedWindowRequest = nil
         config.quickSwitcher.enabled = false
         config.focusFlash.enabled = false
     }
@@ -55,5 +56,58 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(window.nodeWorkspace === destination)
         XCTAssertTrue(window.isFloating)
         XCTAssertTrue(focus.windowOrNil === window)
+    }
+
+    func testSummonedWindowIsFocusedWhenItAppears() {
+        let workspace = focus.workspace
+        let existing = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        XCTAssertTrue(existing.focusWindow())
+        summonedWindowRequest = SummonedWindowRequest(pid: TestApp.shared.pid, workspace: workspace, deadline: .now + 5)
+        let summoned = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+
+        focusIfSummonedWindow(summoned)
+
+        XCTAssertTrue(focus.windowOrNil === summoned)
+        XCTAssertTrue(TestApp.shared.focusedWindow === summoned)
+        XCTAssertNil(summonedWindowRequest)
+    }
+
+    func testSummonedWindowRequestIgnoresOtherApps() {
+        let workspace = focus.workspace
+        let existing = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        XCTAssertTrue(existing.focusWindow())
+        summonedWindowRequest = SummonedWindowRequest(pid: TestApp.shared.pid + 1, workspace: workspace, deadline: .now + 5)
+        let other = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+
+        focusIfSummonedWindow(other)
+
+        XCTAssertTrue(focus.windowOrNil === existing)
+        XCTAssertNotNil(summonedWindowRequest)
+    }
+
+    func testExpiredSummonedWindowRequestIsDropped() {
+        let workspace = focus.workspace
+        let existing = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        XCTAssertTrue(existing.focusWindow())
+        summonedWindowRequest = SummonedWindowRequest(pid: TestApp.shared.pid, workspace: workspace, deadline: .now - 1)
+        let late = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+
+        focusIfSummonedWindow(late)
+
+        XCTAssertTrue(focus.windowOrNil === existing)
+        XCTAssertNil(summonedWindowRequest)
+    }
+
+    func testSummonedWindowIsNotFocusedAfterLeavingTheWorkspace() {
+        let summonedFrom = focus.workspace
+        let elsewhere = Workspace.get(byName: "elsewhere")
+        XCTAssertTrue(elsewhere.focusWorkspace())
+        summonedWindowRequest = SummonedWindowRequest(pid: TestApp.shared.pid, workspace: summonedFrom, deadline: .now + 5)
+        let summoned = TestWindow.new(id: 1, parent: summonedFrom.rootTilingContainer)
+
+        focusIfSummonedWindow(summoned)
+
+        XCTAssertTrue(focus.workspace === elsewhere)
+        XCTAssertNil(summonedWindowRequest)
     }
 }
