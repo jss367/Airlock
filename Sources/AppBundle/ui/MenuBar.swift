@@ -46,6 +46,9 @@ public func menuBar(viewModel: TrayMenuModel) -> some Scene {
             }
         }
         .keyboardShortcut(hints.pauseOrResume)
+        if let warning = viewModel.eventLogWarning {
+            Text(warning)
+        }
         Divider()
         Button("Settings…") {
             showSettings()
@@ -69,9 +72,7 @@ public func menuBar(viewModel: TrayMenuModel) -> some Scene {
         if viewModel.isEnabled {
             MenuBarLabel().environmentObject(viewModel)
         } else {
-            Image(systemName: "pause.circle.fill")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
+            PausedMenuBarLabel().environmentObject(viewModel)
         }
     }
 }

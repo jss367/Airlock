@@ -15,10 +15,14 @@ enum GlobalObserver {
             let activatedApp = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { rememberExternalAppForUiResume(activatedApp) }
         }
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        let appBundleId = app?.bundleIdentifier
+        let appPid = app?.processIdentifier ?? -1
         Task { @MainActor in
             if !sessionCoordinator.isEnabled { return }
             if notifName == NSWorkspace.didActivateApplicationNotification.rawValue {
                 markRecentAppActivation()
+                logEvent(AppActivatedRecord(appBundleId: appBundleId, pid: appPid))
                 scheduleRefreshSession(.globalObserver(notifName), optimisticallyPreLayoutWorkspaces: true)
             } else {
                 scheduleRefreshSession(.globalObserver(notifName))
@@ -60,7 +64,7 @@ enum GlobalObserver {
         Task { @MainActor in
             if !sessionCoordinator.isEnabled { return }
             if !hadRecentAppActivation {
-                markUserInitiatedFocusChange()
+                markUserInitiatedFocusChange(source: .spaceChange)
             }
             scheduleRefreshSession(.globalObserver(notifName))
         }
@@ -79,11 +83,11 @@ enum GlobalObserver {
         // macOS activates the clicked app on mouse down, so the grace window has to open then. Opened
         // only on mouse up, it arrives after the activation was already judged and blocked as a steal
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
-            Task { @MainActor in markUserInitiatedFocusChange() }
+            Task { @MainActor in markUserInitiatedFocusChange(source: .mouseDown) }
         }
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             Task { @MainActor in
-                markUserInitiatedFocusChange()
+                markUserInitiatedFocusChange(source: .mouseUp)
                 guard let token: RunSessionGuard = .isServerEnabled else { return }
                 do {
                     try await resetManipulatedWithMouseIfPossible()

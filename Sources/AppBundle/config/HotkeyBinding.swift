@@ -103,7 +103,7 @@ func dispatchHotkey(_ combo: String) async throws {
     guard !isRecordingShortcut, let mode = hotkeyDispatchMode,
           let binding = config.modes[mode]?.bindings[combo], binding.isActive(in: config),
           sessionCoordinator.isEnabled || binding.isEnableOnly else { return }
-    markUserInitiatedFocusChange()
+    markUserInitiatedFocusChange(source: .hotkey)
     broadcastEvent(.bindingTriggered(mode: mode, binding: binding.descriptionWithKeyNotation))
     try await runHotkeyCommandSession(binding.commands, modifiers: binding.modifiers, mode: mode)
 }

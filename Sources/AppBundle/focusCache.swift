@@ -36,24 +36,48 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             _ = nativeFocused?.focusWindow()
             focusEvents.lastKnownNativeFocusedWindowId = nativeFocused?.windowId
         } else {
+            // Snapshot both sides before the fallback below can change focus
+            let previous = focus
+            let previousWindow = previous.windowOrNil
+            var restoreAction = "none"
+            var restoreTarget: Window? = nil
             if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
                 // The app was activated, and macOS picked its window on another workspace. Give the
                 // activation the app's window on this workspace instead
                 _ = sameAppWindow.focusWindow()
                 sameAppWindow.nativeFocus()
+                (restoreAction, restoreTarget) = ("same-app-window", sameAppWindow)
             } else if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
                 // Refocus the previously focused window to resist the steal
                 currentWindow.nativeFocus()
+                (restoreAction, restoreTarget) = ("window", currentWindow)
             } else if let shownWindow = focus.workspace.mostRecentShownWindow {
                 // Refocusing a window of a hidden app would unhide it and undo the user's cmd-h.
                 // Stay on the workspace with a window that is still shown
                 _ = shownWindow.focusWindow()
                 shownWindow.nativeFocus()
+                (restoreAction, restoreTarget) = ("recent-shown-window", shownWindow)
             } else if !isUnitTest && !serverArgs.isReadOnly {
                 // The focused workspace has no shown window, so there is no window to hand key focus back to.
                 // Take it ourselves: otherwise the stealer stays key and receives keystrokes
                 // while Airlock believes an empty workspace is focused
                 NSApp.activate(ignoringOtherApps: true)
+                restoreAction = "airlock"
+            }
+            if let nativeFocused {
+                logEvent(FocusBlockedRecord(
+                    mode: config.activePreventFocusStealing.rawValue,
+                    trigger: refreshSessionEvent?.trigger,
+                    rejectedWindowId: nativeFocused.windowId,
+                    rejectedAppBundleId: nativeFocused.app.rawAppBundleId,
+                    rejectedWorkspace: nativeFocused.nodeWorkspace?.name,
+                    previousWindowId: previousWindow?.windowId,
+                    previousAppBundleId: previousWindow?.app.rawAppBundleId,
+                    previousWorkspace: previous.workspace.name,
+                    restoreAction: restoreAction,
+                    restoreTargetWindowId: restoreTarget?.windowId,
+                    restoreTargetAppBundleId: restoreTarget?.app.rawAppBundleId,
+                ))
             }
             // Blocked, not dropped: the window keeps asking until the user goes to it
             if let nativeFocused { focusAttention.record(nativeFocused) }

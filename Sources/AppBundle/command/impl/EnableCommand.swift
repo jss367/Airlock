@@ -113,7 +113,7 @@ func runEnableCommandsWithFocusAdoption(_ commands: [EnableCommand], event: Refr
         try await selectedCandidate?.validateAfterSelection(validateIntent: validateIntent)
         try validateIntent()
     }
-    markUserInitiatedFocusChange()
+    markUserInitiatedFocusChange(source: .enable)
     // The paused model is stale. Ordinary sync could refocus it after grace expires during an AX query.
     do {
         try await CommandInvocationIntent.$order.withValue(intent) {

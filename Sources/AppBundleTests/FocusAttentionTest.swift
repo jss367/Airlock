@@ -28,7 +28,7 @@ final class FocusAttentionTest: XCTestCase {
     private var pendingWindowIds: [UInt32] { focusAttention.pending.map(\.windowId) }
 
     private func userFocuses(_ window: Window) {
-        markUserInitiatedFocusChange()
+        markUserInitiatedFocusChange(source: .hotkey)
         assertTrue(updateFocusCache(window))
     }
 

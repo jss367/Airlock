@@ -1,0 +1,128 @@
+@testable import AppBundle
+import Common
+import Foundation
+import XCTest
+
+/// What Airlock's own code writes to the event log. Same layout as `FocusStealingPreventionTest`:
+/// window 1 focused on workspace "focused", window 2 next to it, window 3 on workspace "other".
+@MainActor
+final class EventLogCallSiteTest: XCTestCase {
+    private var fixture: EventLogFixture!
+    private var writer: EventLogWriter!
+    private var current: Window!
+    private var otherWorkspace: Window!
+
+    override func setUp() async throws {
+        setUpWorkspacesForTests()
+        let focused = Workspace.get(byName: "focused").rootTilingContainer
+        current = TestWindow.new(id: 1, parent: focused)
+        _ = TestWindow.new(id: 2, parent: focused)
+        otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer, app: .other)
+        check(current.focusWindow())
+        _ = updateFocusCache(current)
+        fixture = EventLogFixture()
+        writer = fixture.makeWriter()
+        installEventLogForTests(writer)
+    }
+
+    override func tearDown() async throws {
+        installEventLogForTests(nil)
+        sessionCoordinator.setEnabled(true)
+        fixture.remove()
+    }
+
+    private func flushedRecords(_ event: String) -> [[String: Any]] {
+        writer.drain()
+        return fixture.records(event)
+    }
+
+    func testTestsDontStartTheRealLog() {
+        installEventLogForTests(nil)
+        startEventLog()
+        XCTAssertNil(eventLog)
+    }
+
+    func testServerEventsMatchTheSubscribeEncoding() throws {
+        let events: [ServerEvent] = [
+            .focusChanged(windowId: 1, workspace: "focused", trigger: "ax(AXFocusedWindowChanged)"),
+            .focusedMonitorChanged(workspace: "focused", monitorId_oneBased: 1, trigger: "startup"),
+            .workspaceChanged(workspace: "other", prevWorkspace: "focused", trigger: "cli"),
+            .modeChanged(mode: "main"),
+            .windowDetected(windowId: 3, workspace: "other", appBundleId: "com.example", appName: "Example"),
+            .bindingTriggered(mode: "main", binding: "ctrl-option-1"),
+        ]
+        for event in events { broadcastEvent(event) }
+        writer.drain()
+        let logged = fixture.records
+        XCTAssertEqual(logged.count, events.count)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
+        for (event, record) in zip(events, logged) {
+            let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(event)) as? [String: Any])
+            var fields = record
+            XCTAssertEqual(fields.removeValue(forKey: "airlockPid") as? Int, 4242)
+            XCTAssertNotNil(fields.removeValue(forKey: "ts"))
+            XCTAssertEqual(NSDictionary(dictionary: fields), NSDictionary(dictionary: wire))
+        }
+    }
+
+    func testCrossWorkspaceBlockNamesBothWindowsAndTheRestoreTarget() throws {
+        _ = updateFocusCache(otherWorkspace)
+        let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertEqual(block["mode"] as? String, "cross-workspace")
+        XCTAssertEqual(block["rejectedWindowId"] as? Int, 3)
+        XCTAssertEqual(block["rejectedAppBundleId"] as? String, "dev.airlock.other-test-app")
+        XCTAssertEqual(block["rejectedWorkspace"] as? String, "other")
+        XCTAssertEqual(block["previousWindowId"] as? Int, 1)
+        XCTAssertEqual(block["previousWorkspace"] as? String, "focused")
+        XCTAssertEqual(block["restoreAction"] as? String, "window")
+        XCTAssertEqual(block["restoreTargetWindowId"] as? Int, 1)
+        XCTAssertNil(block["title"])
+        XCTAssertNil(block["graceActive"])
+    }
+
+    /// The previous window is hidden, so focus goes to a shown one: three different windows
+    func testBlockAfterHideNamesThreeDistinctWindows() throws {
+        (current as! TestWindow).isMacosAppHiddenForTests = true
+        _ = updateFocusCache(otherWorkspace)
+        let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertEqual(block["rejectedWindowId"] as? Int, 3)
+        XCTAssertEqual(block["previousWindowId"] as? Int, 1)
+        XCTAssertEqual(block["restoreAction"] as? String, "recent-shown-window")
+        XCTAssertEqual(block["restoreTargetWindowId"] as? Int, 2)
+    }
+
+    func testBlockFromAnEmptyWorkspaceKeepsTheWorkspaceName() throws {
+        check(Workspace.get(byName: "empty").focusWorkspace())
+        _ = updateFocusCache(otherWorkspace)
+        let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertNil(block["previousWindowId"])
+        XCTAssertEqual(block["previousWorkspace"] as? String, "empty")
+        XCTAssertEqual(block["restoreAction"] as? String, "none")
+    }
+
+    func testGraceOpensAndAdmitsTheChange() {
+        markUserInitiatedFocusChange(source: .mouseDown)
+        XCTAssertTrue(updateFocusCache(otherWorkspace))
+        XCTAssertEqual(flushedRecords("grace-opened").map { $0["source"] as? String }, ["mouse-down"])
+        XCTAssertEqual(fixture.records("focus-blocked").count, 0)
+    }
+
+    func testPauseAndResumeAreLoggedOncePerChange() {
+        sessionCoordinator.setEnabled(false)
+        sessionCoordinator.setEnabled(false)
+        sessionCoordinator.setEnabled(true)
+        writer.drain()
+        let lifecycle = fixture.records.compactMap { $0["_event"] as? String }.filter { ["paused", "resumed"].contains($0) }
+        XCTAssertEqual(lifecycle, ["paused", "resumed"])
+    }
+
+    func testWarningTextNamesTheLastWrite() {
+        let healthy = EventLogWriter.Health(isFailing: false, isStale: false, lastSuccess: nil)
+        XCTAssertNil(eventLogWarning(healthy, path: "/tmp/events.jsonl"))
+        let never = EventLogWriter.Health(isFailing: true, isStale: false, lastSuccess: nil)
+        XCTAssertEqual(eventLogWarning(never, path: "/tmp/events.jsonl"), "Event log not writing. Last write: never. /tmp/events.jsonl")
+        let stale = EventLogWriter.Health(isFailing: false, isStale: true, lastSuccess: Date())
+        XCTAssertNotNil(eventLogWarning(stale, path: "/tmp/events.jsonl"))
+    }
+}

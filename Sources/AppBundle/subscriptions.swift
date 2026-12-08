@@ -125,6 +125,7 @@ private let jsonEncoder: JSONEncoder = {
 // could deliver an older event to a new subscriber after its initial snapshot.
 @MainActor
 func broadcastEvent(_ event: ServerEvent) {
+    logEvent(event)
     for (id, subscriber) in subscribers {
         guard subscriber.events.contains(event.eventType) else { continue }
         subscriber.outbox.enqueue(event)

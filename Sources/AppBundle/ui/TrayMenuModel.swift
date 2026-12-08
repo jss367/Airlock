@@ -19,6 +19,8 @@ public final class TrayMenuModel: ObservableObject {
     var isEnabled: Bool { sessionCoordinator.isEnabled }
     @Published var workspaces: [WorkspaceViewModel] = []
     @Published var experimentalUISettings: ExperimentalUISettings = ExperimentalUISettings()
+    /// Set while the event log isn't being written. Both forms of the menu bar label show it
+    @Published var eventLogWarning: String? = nil
 }
 
 /// Marks a workspace with a window that was denied focus. See `FocusAttentionState`

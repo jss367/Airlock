@@ -16,6 +16,28 @@ macOS window manager that enforces workspace isolation. Cmd+Tab cycles apps with
 - `build.sh` may use ad-hoc signing because it does not install an artifact. `deploy.sh` must use a stable signing
   identity so macOS preserves Accessibility permission across rebuilds.
 
+## Event log
+
+Airlock records its focus decisions to JSON lines, one object per line. Read this first when asked why focus moved.
+
+- Release: `~/Library/Logs/Airlock/events.jsonl`. Debug builds: `~/Library/Logs/Airlock/events-debug.jsonl`.
+- Rotation at 10 MB to `events.jsonl.1`, `.2`, and so on, keeping five archives. Read archives in ascending number, then the active file. Read each file separately. Skip a line that doesn't parse.
+- Every line has `ts` (local time, milliseconds), `_event`, and `airlockPid`.
+
+Records:
+
+- The six `airlock subscribe` events, with the same fields. `focus-changed` has a window id but no app; the `window-detected` line earlier in the same run names the app.
+- `focus-blocked`: `prevent-focus-stealing` refused a window. Names the rejected window, the previous focus, the effective `mode`, and the `restoreAction` and target Airlock asked macOS to focus. It records the decision, not whether macOS obeyed. Another block for the same window means macOS made it key again.
+- `app-activated`: macOS activated an app (bundle id, pid).
+- `grace-opened`: a user action opened the one-second window in which focus changes are allowed. `source` is mouse-down, mouse-up, hotkey, cli, space-change, or enable. A block with no `grace-opened` in the second before it is a block of an app-initiated activation.
+- `started` (version, git hash, build flavor), `stopping`, `paused`, `resumed`. Starting a debug build pauses the release app.
+- `heartbeat`: written after an awake minute with no other line.
+- `capture-gap`: `count` records dropped or unconfirmed between `firstTs` and `lastTs`. It is the first line of the next successful write.
+
+Judging coverage: inside one run (one `airlockPid`), a moment is covered if a later line from that pid exists and no `capture-gap` range contains it. An empty covered stretch means Airlock saw no event. Only the tail of a run that ended without `stopping` is uncertain (a crash or kill). Between `paused` and `resumed`, Airlock was not managing focus. `prevent-focus-stealing` is often off under `[multi-monitor]` in the config, so check the `mode` on blocks.
+
+`~/Library/Logs/Airlock/events.log` is an old September 2026 capture, almost all reconnect errors. Ignore it.
+
 ## Project-specific PR notes
 
 Always use `--repo jss367/Airlock` with `gh pr create`.

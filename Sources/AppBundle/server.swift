@@ -121,7 +121,7 @@ func runSocketCommandSession(_ command: any Command, request: ClientRequest, adm
     // between acceptance and dispatch must not admit an ordinary command into the new generation.
     try admission.validateAdmission()
     let prepared = PreparedCommandSession([command])
-    if command.info.kind.mayChangeFocus { markUserInitiatedFocusChange() }
+    if command.info.kind.mayChangeFocus { markUserInitiatedFocusChange(source: .cli) }
     return try await runLightSession(.socketServer(command.args), prepared.admission) {
         let env = CmdEnv(windowId: request.windowId.flatMap { $0 }, workspaceName: request.workspace.flatMap { $0 })
         let result = try await prepared.run(env, CmdStdin(request.stdin))

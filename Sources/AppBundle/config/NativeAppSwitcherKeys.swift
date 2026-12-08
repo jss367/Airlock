@@ -140,6 +140,8 @@ func restoreNativeAppSwitcherKeysOnExit() {
             source.resume()
         },
         terminateBySignal: { received in
+            // `deploy.sh` stops Airlock with pkill, which never reaches willTerminate
+            shutdownEventLog()
             signal(received, SIG_DFL)
             raise(received)
         },

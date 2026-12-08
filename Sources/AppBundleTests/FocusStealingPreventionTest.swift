@@ -41,7 +41,7 @@ final class FocusStealingPreventionTest: XCTestCase {
         for row in rows {
             config.preventFocusStealing = row.mode
             resetFocusStealingPreventionForTests()
-            if row.grace { markUserInitiatedFocusChange() }
+            if row.grace { markUserInitiatedFocusChange(source: .hotkey) }
             assertEquals(
                 shouldAllowFocusChange(to: row.target),
                 row.allowed,
@@ -119,7 +119,7 @@ final class FocusStealingPreventionTest: XCTestCase {
     }
 
     func testGraceWindowLetsTheUserCrossWorkspaces() {
-        markUserInitiatedFocusChange()
+        markUserInitiatedFocusChange(source: .hotkey)
         assertTrue(updateFocusCache(otherWorkspace))
         assertTrue(focus.windowOrNil === otherWorkspace)
         assertEquals(focus.workspace.name, "other")
@@ -139,7 +139,7 @@ final class FocusStealingPreventionTest: XCTestCase {
     /// follows it.
     func testUserCanPickAWindowWhoseStealWasBlocked() {
         assertEquals(updateFocusCache(otherWorkspace), false)
-        markUserInitiatedFocusChange()
+        markUserInitiatedFocusChange(source: .hotkey)
         assertTrue(updateFocusCache(otherWorkspace))
         assertTrue(focus.windowOrNil === otherWorkspace)
     }

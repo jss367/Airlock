@@ -34,7 +34,10 @@ final class FocusStealingPreventionState {
 @MainActor private let focusStealingPrevention = FocusStealingPreventionState()
 
 /// Allow notifications caused by a user action to arrive before protecting focus again.
-@MainActor func markUserInitiatedFocusChange() { focusStealingPrevention.markUserInitiatedFocusChange() }
+@MainActor func markUserInitiatedFocusChange(source: GraceSource) {
+    focusStealingPrevention.markUserInitiatedFocusChange()
+    logEvent(GraceOpenedRecord(source: source))
+}
 @MainActor var isUserInitiatedFocusChange: Bool { focusStealingPrevention.isUserInitiatedFocusChange }
 
 /// An app activation helps identify app-initiated space changes, but is not itself user intent.

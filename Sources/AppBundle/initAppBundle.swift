@@ -14,6 +14,7 @@ import Foundation
     initTerminationHandler()
     isCli = false
     initServerArgs()
+    startEventLog()
     if isDebug {
         await toggleReleaseServerIfDebug(.off)
         interceptTermination(SIGINT)
