@@ -37,8 +37,8 @@ func windowPositionOnMonitor(_ window: Rect, from source: Rect, to destination: 
 
 /// A floating window can sit in a hiding corner although Airlock has no record of hiding it, for example when an
 /// earlier Airlock process hid it and quit without bringing it back. Layout leaves such a window where it is, and macOS
-/// won't let the user drag it back, so pausing moves it onto the nearest monitor. Tiling windows don't need this,
-/// because the paused layout moves every one of them into its tile.
+/// won't let the user drag it back, so detection and pausing move it onto the nearest monitor. Tiling windows don't
+/// need this, because layout moves every one of them into its tile.
 @MainActor
 func bringBackStrandedFloatingWindow(_ window: Window, admissionCheck: @MainActor () async throws -> Void = {}) async throws {
     guard window.layoutReason == .standard, window.isFloating, let parent = window.parent,

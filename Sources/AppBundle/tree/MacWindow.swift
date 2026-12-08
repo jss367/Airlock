@@ -72,6 +72,11 @@ final class MacWindow: Window {
         }, progress: pendingDetection, callbacks: detectionCallbacks)
         pendingDetection.finished = true
         detectionCallbacks = nil
+        // At startup, a window an earlier Airlock process left in a corner. Later, an app reopening a window where
+        // it last was, which can be the corner Airlock hid it in. Neither is marked hidden, so layout won't move it
+        if nodeWorkspace?.isVisible == true {
+            try await bringBackStrandedFloatingWindow(self)
+        }
         focusIfSummonedWindow(self)
     }
 
