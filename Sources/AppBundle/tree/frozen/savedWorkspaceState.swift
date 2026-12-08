@@ -22,7 +22,8 @@ struct SavedMonitor: Codable, Equatable {
 struct SavedWorkspace: Codable, Equatable {
     var name: String
     var tiling: SavedContainer
-    /// Floating windows, plus windows that macOS holds in fullscreen or in a hidden app
+    /// Floating windows, plus windows that macOS holds in fullscreen or in a hidden app and that were floating before.
+    /// Such windows that were tiled are saved at the end of `tiling`
     var floating: [SavedWindow]
 }
 
@@ -56,10 +57,15 @@ extension SavedWorkspaceState {
             let unconventional =
                 (workspace.existingMacOsNativeFullscreenWindowsContainer?.children ?? []) +
                 (workspace.existingMacOsNativeHiddenAppsWindowsContainer?.children ?? [])
+            // Saved by the kind of parent they return to, so a tiled window doesn't come back floating
+            let unconventionalWindows = unconventional.compactMap { $0 as? Window }
+            let unconventionalTiling = unconventionalWindows.filter { $0.parentKindOutsideMacosState == .tilingContainer }
+            let unconventionalFloating = unconventionalWindows.filter { $0.parentKindOutsideMacosState != .tilingContainer }
             let floating =
                 workspace.floatingWindows.map { SavedWindow(id: $0.windowId, pid: $0.app.pid, position: floatingPosition($0)) } +
-                unconventional.compactMap { $0 as? Window }.map { SavedWindow(id: $0.windowId, pid: $0.app.pid) }
-            let tiling = SavedContainer(workspace.rootTilingContainer)
+                unconventionalFloating.map { SavedWindow(id: $0.windowId, pid: $0.app.pid) }
+            var tiling = SavedContainer(workspace.rootTilingContainer)
+            tiling.children += unconventionalTiling.map { .window(SavedWindow(id: $0.windowId, pid: $0.app.pid)) }
             if floating.isEmpty && tiling.children.isEmpty { return nil }
             return SavedWorkspace(name: workspace.name, tiling: tiling, floating: floating)
         }

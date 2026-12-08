@@ -70,6 +70,30 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertFalse(finishRestoringSavedWorkspaces())
     }
 
+    func testFullscreenWindowComesBackAsItWasBeforeFullscreen() throws {
+        let workspace = Workspace.get(byName: name + "_fullscreen")
+        let tiled = TestWindow.new(id: 5, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        tiled.layoutReason = .macos(prevParentKind: .tilingContainer)
+        let floated = TestWindow.new(id: 6, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        floated.layoutReason = .macos(prevParentKind: .workspace)
+        let state = SavedWorkspaceState.capture { _ in nil }
+
+        // A fresh start knows nothing of the windows' previous layout
+        let startup = Workspace.get(byName: name + "_startup")
+        for window in [tiled, floated] {
+            window.layoutReason = .standard
+            window.bind(to: startup.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        }
+        beginRestoringSavedWorkspaces(state)
+        for window in [tiled, floated] {
+            XCTAssertTrue(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: window))
+        }
+        XCTAssertTrue(finishRestoringSavedWorkspaces())
+
+        XCTAssertEqual(workspace.rootTilingContainer.allLeafWindowsRecursive.map(\.windowId), [5])
+        XCTAssertEqual(workspace.floatingWindows.map(\.windowId), [6])
+    }
+
     func testWindowFromAnotherProcessStaysWhereItIs() {
         let startup = Workspace.get(byName: name + "_startup")
         let window = TestWindow.new(id: 7, parent: startup.rootTilingContainer)
