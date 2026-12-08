@@ -31,18 +31,25 @@ struct MenuBarLabel: View {
             let renderer = ImageRenderer(content: menuBarContent)
             if let cgImage = renderer.cgImage {
                 // Using scale: 1 results in a blurry image for unknown reasons
-                Image(cgImage, scale: 2, label: Text(viewModel.trayText))
+                Image(cgImage, scale: 2, label: Text(textLabel))
             } else {
                 // In case image can't be rendered fallback to plain text
-                Text(viewModel.trayText)
+                Text(textLabel)
             }
         } else { // macOS 13 and lower
-            Text(viewModel.trayText)
+            Text(textLabel)
         }
+    }
+
+    private var textLabel: String {
+        (viewModel.eventLogWarning != nil ? "⚠ " : "") + viewModel.trayText
     }
 
     var menuBarContent: some View {
         return HStack(spacing: hStackSpacing) {
+            if viewModel.eventLogWarning != nil {
+                eventLogWarningSymbol(color: finalColor)
+            }
             let style = style ?? viewModel.experimentalUISettings.displayStyle
             switch style {
                 case .monospacedText: getText(for: .monospaced)
@@ -214,5 +221,41 @@ struct MenuBarLabel: View {
 extension String {
     fileprivate func containsEmoji() -> Bool {
         unicodeScalars.contains { $0.properties.isEmoji && $0.properties.isEmojiPresentation }
+    }
+}
+
+/// Drawn on the menu bar while the event log isn't being written. See `refreshEventLogWarning`
+func eventLogWarningSymbol(color: Color) -> some View {
+    Image(systemName: "exclamationmark.triangle.fill")
+        .font(.system(.largeTitle))
+        .foregroundStyle(color)
+}
+
+/// The paused label: a pause icon, with the event log warning next to it when there is one. The release
+/// app sits paused through a whole debug session, so the warning can't live only on the normal label.
+struct PausedMenuBarLabel: View {
+    @Environment(\.colorScheme) var menuColorScheme: ColorScheme
+    @EnvironmentObject var viewModel: TrayMenuModel
+
+    var body: some View {
+        if viewModel.eventLogWarning != nil,
+           let cgImage = ImageRenderer(content: content).cgImage
+        {
+            Image(cgImage, scale: 2, label: Text("Paused. Event log not writing"))
+        } else {
+            Image(systemName: "pause.circle.fill")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+        }
+    }
+
+    private var content: some View {
+        let color = menuColorScheme == .dark ? Color.white : Color.black
+        return HStack(spacing: 6) {
+            eventLogWarningSymbol(color: color)
+            Image(systemName: "pause.circle.fill")
+                .font(.system(.largeTitle))
+                .foregroundStyle(color)
+        }
     }
 }

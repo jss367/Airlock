@@ -36,7 +36,7 @@ final class PausedHotkeyAdmissionTest: XCTestCase {
         _ = updateFocusCache(old)
         _ = try await parseCommand("enable off").cmdOrDie.run(.defaultEnv, .emptyStdin)
         external.nativeFocus()
-        markUserInitiatedFocusChange() // The real key-down handler does this before dispatch.
+        markUserInitiatedFocusChange(source: .hotkey) // The real key-down handler does this before dispatch.
         appForTests = PausedHotkeyReviewApp {
             await Task.yield()
             // Model expiration of the one-second input grace while an AX request is suspended.

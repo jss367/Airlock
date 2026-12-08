@@ -12,6 +12,8 @@ final class SessionCoordinator: ObservableObject {
     func setEnabled(_ enabled: Bool) {
         guard isEnabled != enabled else { return }
         isEnabled = enabled
+        // A paused Airlock runs no refresh sessions, so without this its log goes quiet with no reason given
+        logEvent(enabled ? LifecycleRecord.resumed : LifecycleRecord.paused)
     }
 
     func reserveInvocationOrder() -> Int {
