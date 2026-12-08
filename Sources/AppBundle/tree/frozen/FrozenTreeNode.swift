@@ -41,6 +41,6 @@ struct FrozenWindow: Sendable {
     }
 }
 
-@MainActor private func getWeightOrNil(_ node: TreeNode) -> CGFloat? {
+@MainActor func getWeightOrNil(_ node: TreeNode) -> CGFloat? {
     ((node.parent as? TilingContainer)?.orientation).map { node.getWeight($0) }
 }

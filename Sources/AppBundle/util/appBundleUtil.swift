@@ -29,16 +29,23 @@ private struct AppServerTerminationHandler: TerminationHandler {
     func beforeTermination() async throws {
         // First, and not awaited: restoring windows can throw or hang, and Cmd+Tab must come back regardless
         NativeAppSwitcherKeys.shared.restoreAll()
+        // Before the windows move, so the saved positions are the real ones
+        saveWorkspaceState(deadline: .now() + workspaceStateSaveTimeout)
         try await makeAllWindowsVisibleAndRestoreSize()
         await toggleReleaseServerIfDebug(.on)
     }
 
     func beforeTerminationBlocking(deadline: DispatchTime) -> Bool {
         NativeAppSwitcherKeys.shared.restoreAll()
+        // Capped, so that bringing windows back from the corners keeps most of the time
+        saveWorkspaceState(deadline: min(deadline, .now() + workspaceStateSaveTimeout))
         // toggleReleaseServerIfDebug is skipped: it only matters for debug builds, and it needs to be awaited
         return makeAllWindowsVisibleAndRestoreSizeBlocking(deadline: deadline)
     }
 }
+
+/// Saving reads the position of each visible floating window. That is one AX read per window, normally a few milliseconds
+let workspaceStateSaveTimeout: DispatchTimeInterval = .seconds(1)
 
 @MainActor
 private func makeAllWindowsVisibleAndRestoreSize() async throws {

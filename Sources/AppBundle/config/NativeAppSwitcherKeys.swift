@@ -129,7 +129,13 @@ func restoreNativeAppSwitcherKeysOnExit() {
         onSignal: { received, action in
             signal(received, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: received, queue: .main)
-            source.setEventHandler { MainActor.assumeIsolated { action() } }
+            source.setEventHandler {
+                MainActor.assumeIsolated {
+                    // A kill (as in deploy.sh) leaves windows in their corners, so their saved positions are still right
+                    saveWorkspaceState(deadline: .now() + workspaceStateSaveTimeout)
+                    action()
+                }
+            }
             nativeAppSwitcherSignalSources.append(source)
             source.resume()
         },

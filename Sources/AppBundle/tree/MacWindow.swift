@@ -56,9 +56,11 @@ final class MacWindow: Window {
         defer { completingDetection = false }
         if !detectionPrepared {
             try await debugWindowsIfRecording(self)
-            let restored = config.enableWindowManagement
-                ? try await restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: self)
-                : false
+            var restored = false
+            if config.enableWindowManagement {
+                restored = try await restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: self)
+                    || restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: self)
+            }
             detectionPrepared = true
             if restored { pendingDetection.finished = true; return }
         }
@@ -167,11 +169,7 @@ final class MacWindow: Window {
             try await admissionCheck()
             // Check for isHiddenInCorner for the second time because of the suspension point above
             if !isHiddenInCorner {
-                let topLeftCorner = windowRect.topLeftCorner
-                let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
-                let absolutePoint = topLeftCorner - monitorRect.topLeftCorner
-                prevUnhiddenProportionalPositionInsideWorkspaceRect =
-                    CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
+                prevUnhiddenProportionalPositionInsideWorkspaceRect = proportionalPosition(windowRect)
             }
         }
         let p: CGPoint
@@ -241,6 +239,29 @@ final class MacWindow: Window {
 
     override var isHiddenInCorner: Bool {
         prevUnhiddenProportionalPositionInsideWorkspaceRect != nil
+    }
+
+    /// The top-left corner as a fraction of the monitor's width and height
+    @MainActor
+    private func proportionalPosition(_ windowRect: Rect) -> CGPoint {
+        let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
+        let absolutePoint = windowRect.topLeftCorner - monitorRect.topLeftCorner
+        return CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
+    }
+
+    /// Where the window is, or will be once its workspace is shown again, as a fraction of its monitor's size
+    @MainActor
+    func unhiddenProportionalPositionBlocking(deadline: DispatchTime) -> CGPoint? {
+        if let prevUnhiddenProportionalPositionInsideWorkspaceRect { return prevUnhiddenProportionalPositionInsideWorkspaceRect }
+        guard DispatchTime.now() < deadline else { return nil }
+        return macApp.getAxRectBlocking(windowId, deadline: deadline).map(proportionalPosition)
+    }
+
+    /// Treats the window as hidden at `position`. Layout then moves it there when its workspace is visible,
+    /// or into the corner when it isn't
+    @MainActor
+    override func restoreUnhiddenProportionalPosition(_ position: CGPoint) {
+        prevUnhiddenProportionalPositionInsideWorkspaceRect = position
     }
 
     override func getAxSize() async throws -> CGSize? {
