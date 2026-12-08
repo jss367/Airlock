@@ -18,7 +18,7 @@ final class EventLogCallSiteTest: XCTestCase {
         let focused = Workspace.get(byName: "focused").rootTilingContainer
         current = TestWindow.new(id: 1, parent: focused)
         sameWorkspace = TestWindow.new(id: 2, parent: focused)
-        otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer)
+        otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer, app: .other)
         check(current.focusWindow())
         _ = updateFocusCache(current)
         fixture = EventLogFixture()
@@ -72,7 +72,7 @@ final class EventLogCallSiteTest: XCTestCase {
         let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
         XCTAssertEqual(block["mode"] as? String, "cross-workspace")
         XCTAssertEqual(block["rejectedWindowId"] as? Int, 3)
-        XCTAssertEqual(block["rejectedAppBundleId"] as? String, "dev.airlock.test-app")
+        XCTAssertEqual(block["rejectedAppBundleId"] as? String, "dev.airlock.other-test-app")
         XCTAssertEqual(block["rejectedWorkspace"] as? String, "other")
         XCTAssertEqual(block["previousWindowId"] as? Int, 1)
         XCTAssertEqual(block["previousWorkspace"] as? String, "focused")
