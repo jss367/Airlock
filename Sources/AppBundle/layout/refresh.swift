@@ -183,7 +183,11 @@ func layoutWorkspaces(admissionCheck: @MainActor @escaping () async throws -> Vo
         for workspace in Workspace.all {
             for window in workspace.allLeafWindowsRecursive {
                 try await admissionCheck()
-                window.unhideFromCorner()
+                if window.isHiddenInCorner {
+                    window.unhideFromCorner()
+                } else {
+                    try await bringBackStrandedFloatingWindow(window, admissionCheck: admissionCheck)
+                }
             }
             try await workspace.layoutWorkspace(admissionCheck: admissionCheck) // Unhide tiling windows from corner
         }
