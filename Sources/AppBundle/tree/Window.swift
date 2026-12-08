@@ -51,6 +51,8 @@ open class Window: TreeNode, Hashable {
     func hideInCorner(_ corner: OptimalHideCorner, admissionCheck: @MainActor () async throws -> Void = {}) async throws {}
     @MainActor
     func unhideFromCorner(restoreTilingPosition: Bool = false) {}
+    @MainActor
+    func restoreUnhiddenProportionalPosition(_ position: CGPoint) {}
 
     func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) { die("Not implemented") }
 }

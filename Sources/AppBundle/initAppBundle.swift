@@ -44,9 +44,12 @@ import Foundation
     registerQuickSwitcherHotkey()
     Workspace.garbageCollectUnusedWorkspaces() // init workspaces
     _ = Workspace.all.first?.focusWorkspace()
+    loadSavedWorkspaceState()
     try await runRefreshSessionBlocking(.startup, layoutWorkspaces: false)
     try await runLightSession(.startup, .startup) {
-        smartLayoutAtStartup()
+        if !finishRestoringSavedWorkspaces() {
+            smartLayoutAtStartup()
+        }
         _ = try await config.afterStartupCommand.runCmdSeq(.defaultEnv, .emptyStdin)
     }
 }

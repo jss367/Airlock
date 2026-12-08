@@ -4,6 +4,8 @@ Airlock is a workspace and tiling window manager for macOS, built around keeping
 
 When Airlock claims Cmd+Tab, it temporarily disables the matching native app-switcher hotkey. It restores keys it owns on pause, normal quit, and SIGTERM/SIGHUP while its event loop is responsive. After a fatal crash or force kill, relaunch Airlock to restore those keys; recovery runs before the Accessibility permission wait. Logging out also resets the native hotkeys.
 
+When Airlock quits normally, gets SIGTERM or SIGHUP, or updates itself, it saves which workspace each window is on to `~/Library/Application Support/dev.airlock/workspace-state.json`. On the next launch it puts each window that is still open back on its workspace, at its floating position or its place in the tiling layout, and shows the same workspace on each monitor. A force kill doesn't save, and windows opened while Airlock was off land on the visible workspace as usual. The file is read once and deleted.
+
 ## Features
 
 - **Workspace isolation.** With the default bindings, `Cmd+Tab` cycles apps in the current workspace and `Cmd+backtick` cycles windows of the same app in that workspace. Airlock blocks focus stealing from other workspaces, marks the workspace that asked in the menu bar, and takes you there with `Option+backtick`.
