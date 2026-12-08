@@ -193,6 +193,9 @@ func finishRestoringSavedWorkspaces() -> Bool {
     guard let state = savedWorkspaceRestoration?.state else { return false }
     savedWorkspaceRestoration?.state = nil
 
+    // Synchronized with the native focus during startup. Rebuilding the trees reorders the most recent windows,
+    // so focusing the workspace alone could pick another window
+    let prevFocusedWindow = focus.windowOrNil
     for saved in state.workspaces where !saved.tiling.allWindows.isEmpty {
         restoreTilingTree(saved.tiling, in: Workspace.get(byName: saved.name))
     }
@@ -200,6 +203,9 @@ func finishRestoringSavedWorkspaces() -> Bool {
     for saved in state.visibleWorkspaces {
         _ = topLeftCornerToMonitor[saved.topLeftCorner]?.singleOrNil()?
             .setActiveWorkspace(Workspace.get(byName: saved.visibleWorkspace))
+    }
+    if let prevFocusedWindow, prevFocusedWindow.nodeWorkspace?.name == state.focusedWorkspace {
+        prevFocusedWindow.markAsMostRecentChild()
     }
     _ = Workspace.get(byName: state.focusedWorkspace).focusWorkspace()
     return true

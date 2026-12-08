@@ -70,6 +70,42 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertFalse(finishRestoringSavedWorkspaces())
     }
 
+    /// Restarts with the windows of `makeWorld` and focuses window `focusedId` the way startup syncs the native focus
+    private func restart(focusedId: UInt32) -> (a: Workspace, b: Workspace) {
+        let (a, b) = makeWorld()
+        var state = SavedWorkspaceState.capture { _ in nil }
+        state.focusedWorkspace = a.name
+        let startup = Workspace.get(byName: name + "_startup")
+        let windows = a.allLeafWindowsRecursive + b.allLeafWindowsRecursive
+        for window in windows {
+            window.bind(to: startup.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        }
+
+        beginRestoringSavedWorkspaces(state)
+        for window in windows {
+            XCTAssertTrue(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: window))
+        }
+        _ = windows.first { $0.windowId == focusedId }?.focusWindow()
+        XCTAssertTrue(finishRestoringSavedWorkspaces())
+        return (a, b)
+    }
+
+    func testRestartKeepsTheFocusedWindow() {
+        // Window 1 isn't the last tiled window restored
+        let (a, _) = restart(focusedId: 1)
+
+        XCTAssertEqual(focus.windowOrNil?.windowId, 1)
+        XCTAssertTrue(focus.workspace === a)
+    }
+
+    func testRestartFocusesTheSavedWorkspaceWhenTheFocusedWindowIsElsewhere() {
+        // Window 4 is on workspace B, but A was focused when Airlock quit
+        let (a, _) = restart(focusedId: 4)
+
+        XCTAssertTrue(focus.workspace === a)
+        XCTAssertEqual(focus.windowOrNil?.windowId, 3)
+    }
+
     func testFullscreenWindowComesBackAsItWasBeforeFullscreen() {
         let workspace = Workspace.get(byName: name + "_fullscreen")
         let tiled = TestWindow.new(id: 5, parent: workspace.macOsNativeFullscreenWindowsContainer)
