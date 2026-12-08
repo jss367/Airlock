@@ -65,7 +65,8 @@ extension SavedWorkspaceState {
                 workspace.floatingWindows.map { SavedWindow(id: $0.windowId, pid: $0.app.pid, position: floatingPosition($0)) } +
                 unconventionalFloating.map { SavedWindow(id: $0.windowId, pid: $0.app.pid) }
             var tiling = SavedContainer(workspace.rootTilingContainer)
-            tiling.children += unconventionalTiling.map { .window(SavedWindow(id: $0.windowId, pid: $0.app.pid)) }
+            // They have no tiling weight of their own, so they get their siblings' average when restored
+            tiling.children += unconventionalTiling.map { .window(SavedWindow(id: $0.windowId, pid: $0.app.pid, weight: WEIGHT_AUTO)) }
             if floating.isEmpty && tiling.children.isEmpty { return nil }
             return SavedWorkspace(name: workspace.name, tiling: tiling, floating: floating)
         }

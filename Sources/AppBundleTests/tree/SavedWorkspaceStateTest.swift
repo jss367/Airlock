@@ -94,6 +94,33 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertEqual(workspace.floatingWindows.map(\.windowId), [6])
     }
 
+    func testFullscreenTiledWindowComesBackWithItsSiblingsWeight() throws {
+        let workspace = Workspace.get(byName: name + "_fullscreenWeight")
+        let root = workspace.rootTilingContainer
+        let sibling = TestWindow.new(id: 8, parent: root)
+        sibling.setWeight(root.orientation, 1000)
+        let tiled = TestWindow.new(id: 9, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        tiled.layoutReason = .macos(prevParentKind: .tilingContainer)
+        let state = SavedWorkspaceState.capture { _ in nil }
+
+        let startup = Workspace.get(byName: name + "_startup")
+        for window in [sibling, tiled] {
+            window.layoutReason = .standard
+            window.bind(to: startup.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        }
+        beginRestoringSavedWorkspaces(state)
+        for window in [sibling, tiled] {
+            XCTAssertTrue(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: window))
+        }
+        XCTAssertTrue(finishRestoringSavedWorkspaces())
+
+        let restoredRoot = workspace.rootTilingContainer
+        XCTAssertEqual(restoredRoot.allLeafWindowsRecursive.map(\.windowId), [8, 9])
+        let orientation = restoredRoot.orientation
+        XCTAssertEqual(sibling.getWeight(orientation), 1000)
+        XCTAssertEqual(tiled.getWeight(orientation), 1000)
+    }
+
     func testWindowFromAnotherProcessStaysWhereItIs() {
         let startup = Workspace.get(byName: name + "_startup")
         let window = TestWindow.new(id: 7, parent: startup.rootTilingContainer)
