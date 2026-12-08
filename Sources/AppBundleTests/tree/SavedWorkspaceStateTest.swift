@@ -70,7 +70,7 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertFalse(finishRestoringSavedWorkspaces())
     }
 
-    func testFullscreenWindowComesBackAsItWasBeforeFullscreen() throws {
+    func testFullscreenWindowComesBackAsItWasBeforeFullscreen() {
         let workspace = Workspace.get(byName: name + "_fullscreen")
         let tiled = TestWindow.new(id: 5, parent: workspace.macOsNativeFullscreenWindowsContainer)
         tiled.layoutReason = .macos(prevParentKind: .tilingContainer)
