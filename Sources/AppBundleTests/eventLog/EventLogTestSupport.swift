@@ -171,6 +171,8 @@ struct EventLogFixture {
 /// A payload whose id makes it easy to tell which records survived
 struct NumberedRecord: Encodable, Sendable {
     private(set) var _event = "numbered"
+    // periphery:ignore - serialized to JSON
     let id: Int
+    // periphery:ignore - serialized to JSON
     var padding: String = ""
 }

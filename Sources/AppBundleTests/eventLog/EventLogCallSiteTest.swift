@@ -10,14 +10,13 @@ final class EventLogCallSiteTest: XCTestCase {
     private var fixture: EventLogFixture!
     private var writer: EventLogWriter!
     private var current: Window!
-    private var sameWorkspace: Window!
     private var otherWorkspace: Window!
 
     override func setUp() async throws {
         setUpWorkspacesForTests()
         let focused = Workspace.get(byName: "focused").rootTilingContainer
         current = TestWindow.new(id: 1, parent: focused)
-        sameWorkspace = TestWindow.new(id: 2, parent: focused)
+        _ = TestWindow.new(id: 2, parent: focused)
         otherWorkspace = TestWindow.new(id: 3, parent: Workspace.get(byName: "other").rootTilingContainer, app: .other)
         check(current.focusWindow())
         _ = updateFocusCache(current)

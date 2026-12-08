@@ -14,17 +14,28 @@ struct EventLogRecord: Sendable {
 struct FocusBlockedRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "focus-blocked"
+    // periphery:ignore - serialized to JSON
     let mode: String
+    // periphery:ignore - serialized to JSON
     let trigger: String?
+    // periphery:ignore - serialized to JSON
     let rejectedWindowId: UInt32
+    // periphery:ignore - serialized to JSON
     let rejectedAppBundleId: String?
+    // periphery:ignore - serialized to JSON
     let rejectedWorkspace: String?
+    // periphery:ignore - serialized to JSON
     let previousWindowId: UInt32?
+    // periphery:ignore - serialized to JSON
     let previousAppBundleId: String?
+    // periphery:ignore - serialized to JSON
     let previousWorkspace: String
     /// `same-app-window`, `window`, `recent-shown-window`, `airlock`, or `none`: the branch `updateFocusCache` took
+    // periphery:ignore - serialized to JSON
     let restoreAction: String
+    // periphery:ignore - serialized to JSON
     let restoreTargetWindowId: UInt32?
+    // periphery:ignore - serialized to JSON
     let restoreTargetAppBundleId: String?
 }
 
@@ -33,7 +44,9 @@ struct FocusBlockedRecord: Encodable, Sendable {
 struct AppActivatedRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "app-activated"
+    // periphery:ignore - serialized to JSON
     let appBundleId: String?
+    // periphery:ignore - serialized to JSON
     let pid: Int32
 }
 
@@ -50,15 +63,20 @@ enum GraceSource: String, Encodable, Sendable {
 struct GraceOpenedRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "grace-opened"
+    // periphery:ignore - serialized to JSON
     let source: GraceSource
 }
 
 /// `started`, `stopping`, `paused`, or `resumed`. Every line carries `airlockPid`, which pairs a
 /// `stopping` with its run when a reinstall overlaps the old and new process.
 struct LifecycleRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
     let _event: String
+    // periphery:ignore - serialized to JSON
     let version: String?
+    // periphery:ignore - serialized to JSON
     let gitHash: String?
+    // periphery:ignore - serialized to JSON
     let buildFlavor: String?
 
     static func started(version: String, gitHash: String, buildFlavor: String) -> LifecycleRecord {
@@ -81,8 +99,11 @@ struct HeartbeatRecord: Encodable, Sendable {
 struct CaptureGapRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "capture-gap"
+    // periphery:ignore - serialized to JSON
     let count: Int
+    // periphery:ignore - serialized to JSON
     let firstTs: String
+    // periphery:ignore - serialized to JSON
     let lastTs: String
 }
 
