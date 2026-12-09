@@ -50,6 +50,27 @@ struct AppActivatedRecord: Encodable, Sendable {
     let pid: Int32
 }
 
+/// A running app didn't answer when Airlock asked for its window events, which a launching, hung, or suspended app
+/// does. Airlock doesn't manage its windows until `app-answered` follows.
+struct AppUnansweredRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "app-unanswered"
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    // periphery:ignore - serialized to JSON
+    let pid: Int32
+}
+
+/// An app that had not answered did, on a later attempt. Airlock manages its windows from here on
+struct AppAnsweredRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "app-answered"
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    // periphery:ignore - serialized to JSON
+    let pid: Int32
+}
+
 /// What opened the one-second window in which focus changes count as the user's
 enum GraceSource: String, Encodable, Sendable {
     case mouseDown = "mouse-down"
