@@ -246,4 +246,94 @@ final class FocusStealingPreventionTest: XCTestCase {
         assertTrue(focus.windowOrNil === current)
         assertTrue(TestApp.shared.focusedWindow === current)
     }
+
+    /// Starting an app from a launcher activates it a moment after Return. Its window on another
+    /// workspace comes here, and the user stays on the workspace they launched from.
+    func testLaunchKeyPullsTheActivatedWindowHere() {
+        markLaunchKeyPress()
+        otherWorkspace.nativeFocus()
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertTrue(focus.windowOrNil === otherWorkspace)
+        assertEquals(focus.workspace.name, "focused")
+        assertEquals(otherWorkspace.nodeWorkspace?.name, "focused")
+        assertEquals(otherWorkspace.isFloating, false)
+        assertTrue(appForTests === TestApp.other)
+        assertEquals(focusAttention.pending.map(\.windowId), [])
+        // macOS reporting the same window again is no change
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === otherWorkspace)
+    }
+
+    func testPulledFloatingWindowStaysFloating() {
+        let floating = TestWindow.new(id: 4, parent: Workspace.get(byName: "other"), app: .other)
+        markLaunchKeyPress()
+        assertTrue(updateFocusCache(floating))
+        assertEquals(floating.nodeWorkspace?.name, "focused")
+        assertTrue(floating.isFloating)
+    }
+
+    /// One Return press starts one app. A second app that activates itself in the same second is
+    /// still a steal.
+    func testLaunchKeyServesOneActivation() {
+        let third = TestWindow.new(id: 4, parent: Workspace.get(byName: "third").rootTilingContainer, app: .other)
+        markLaunchKeyPress()
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertEquals(updateFocusCache(third), false)
+        assertTrue(focus.windowOrNil === otherWorkspace)
+        assertEquals(third.nodeWorkspace?.name, "third")
+        assertEquals(focusAttention.pending.map(\.windowId), [third.windowId])
+    }
+
+    /// The app already has a window here, so that one takes the activation and nothing moves.
+    func testLaunchKeyPrefersTheAppsWindowHere() {
+        let otherAppHere = TestWindow.new(id: 4, parent: Workspace.get(byName: "focused").rootTilingContainer, app: .other)
+        markLaunchKeyPress()
+        assertEquals(updateFocusCache(otherWorkspace), false)
+        assertTrue(focus.windowOrNil === otherAppHere)
+        assertEquals(otherWorkspace.nodeWorkspace?.name, "other")
+        // The press was spent on this activation
+        assertEquals(consumeLaunchKeyPress(), false)
+    }
+
+    /// A click or a hotkey says where the user wants to go, so focus follows the window as before.
+    func testGraceWindowWinsOverLaunchKey() {
+        markLaunchKeyPress()
+        markUserInitiatedFocusChange(source: .hotkey)
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertEquals(focus.workspace.name, "other")
+        assertEquals(otherWorkspace.nodeWorkspace?.name, "other")
+    }
+
+    /// `always` blocks an app on the focused workspace too. A launched app comes forward in place.
+    func testLaunchKeyAdmitsASameWorkspaceWindowInAlwaysMode() {
+        config.preventFocusStealing = .always
+        markLaunchKeyPress()
+        assertTrue(updateFocusCache(sameWorkspace))
+        assertTrue(focus.windowOrNil === sameWorkspace)
+        assertEquals(sameWorkspace.nodeWorkspace?.name, "focused")
+    }
+
+    func testLaunchKeyPullsInAlwaysMode() {
+        config.preventFocusStealing = .always
+        markLaunchKeyPress()
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertTrue(focus.windowOrNil === otherWorkspace)
+        assertEquals(otherWorkspace.nodeWorkspace?.name, "focused")
+    }
+
+    /// With `off`, Airlock follows macOS to the window's workspace and moves nothing.
+    func testLaunchKeyMovesNothingInOffMode() {
+        config.preventFocusStealing = .off
+        markLaunchKeyPress()
+        assertTrue(updateFocusCache(otherWorkspace))
+        assertEquals(focus.workspace.name, "other")
+        assertEquals(otherWorkspace.nodeWorkspace?.name, "other")
+    }
+
+    func testOnlyAFreshReturnOrEnterIsALaunchKey() {
+        assertTrue(isLaunchKeyPress(keyCode: 36, isRepeat: false))
+        assertTrue(isLaunchKeyPress(keyCode: 76, isRepeat: false))
+        assertEquals(isLaunchKeyPress(keyCode: 36, isRepeat: true), false)
+        assertEquals(isLaunchKeyPress(keyCode: 49, isRepeat: false), false)
+    }
 }

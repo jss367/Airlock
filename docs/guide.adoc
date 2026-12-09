@@ -704,6 +704,13 @@ there. When an app is activated (from a launcher such as Raycast or Spotlight, o
 and macOS picks its window on another workspace, Airlock focuses the app's most recently focused
 window on your workspace instead. The window macOS picked is still marked as wanting attention.
 
+When the app has no window on your workspace, what happens depends on whether you pressed Return
+or Enter in the second before the activation, which is how a launcher or a terminal command starts
+an app. If you did, Airlock moves the activated window to your workspace and focuses it, keeping
+it floating or tiled as it was. If you didn't, the activation is blocked. Airlock can't see which app
+received the key, so an app that activates itself within a second of any Return press is pulled
+to you as well. One press pulls one window. This also applies in `always` mode.
+
 Focus changes you trigger yourself (a hotkey, a CLI command, or a mouse click) open a short grace
 window during which focus may move anywhere. For clicks, the window opens as soon as you press
 any mouse button and opens again when you release the left button, so clicking another

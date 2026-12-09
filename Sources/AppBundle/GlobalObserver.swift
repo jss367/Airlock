@@ -85,6 +85,11 @@ enum GlobalObserver {
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
             Task { @MainActor in markUserInitiatedFocusChange(source: .mouseDown) }
         }
+        // A launcher activates the app a moment after Return, with no click and no Airlock hotkey
+        NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+            guard isLaunchKeyPress(keyCode: event.keyCode, isRepeat: event.isARepeat) else { return }
+            Task { @MainActor in markLaunchKeyPress() }
+        }
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             Task { @MainActor in
                 markUserInitiatedFocusChange(source: .mouseUp)
