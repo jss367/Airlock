@@ -41,12 +41,32 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             let previousWindow = previous.windowOrNil
             var restoreAction = "none"
             var restoreTarget: Window? = nil
+            // Ask once per blocked change, so a Return press can't also pull a later, unrelated steal
+            let launchedByUser = consumeLaunchKeyPress()
             if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
                 // The app was activated, and macOS picked its window on another workspace. Give the
                 // activation the app's window on this workspace instead
                 _ = sameAppWindow.focusWindow()
                 sameAppWindow.nativeFocus()
                 (restoreAction, restoreTarget) = ("same-app-window", sameAppWindow)
+            } else if let nativeFocused, launchedByUser, nativeFocused.layoutReason == .standard {
+                // The user started the app from a launcher, and its window is on another workspace.
+                // Bring the window here, the way summon-app does, instead of pushing focus back
+                let fromWorkspace = nativeFocused.nodeWorkspace
+                if let fromWorkspace, !workspacesWithinReach(of: previous.workspace).contains(fromWorkspace) {
+                    let target: NonLeafTreeNodeObject = nativeFocused.isFloating ? previous.workspace : previous.workspace.rootTilingContainer
+                    nativeFocused.bind(to: target, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+                }
+                _ = nativeFocused.focusWindow()
+                focusEvents.lastKnownNativeFocusedWindowId = nativeFocused.windowId
+                logEvent(WindowPulledRecord(
+                    mode: config.activePreventFocusStealing.rawValue,
+                    windowId: nativeFocused.windowId,
+                    appBundleId: nativeFocused.app.rawAppBundleId,
+                    fromWorkspace: fromWorkspace?.name,
+                    toWorkspace: previous.workspace.name,
+                ))
+                return true
             } else if let currentWindow = focus.windowOrNil, !currentWindow.staysHiddenByMacos {
                 // Refocus the previously focused window to resist the steal
                 currentWindow.nativeFocus()

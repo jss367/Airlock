@@ -35,4 +35,21 @@ final class FocusGraceClockTest: XCTestCase {
         state.reset()
         XCTAssertFalse(state.hadRecentAppActivation)
     }
+
+    func testLaunchKeyPressLastsOneSecondAndIsSpentByAsking() {
+        var now = ContinuousClock().now
+        let state = FocusStealingPreventionState(now: { now })
+        XCTAssertFalse(state.consumeLaunchKeyPress())
+        state.markLaunchKeyPress()
+        now = now.advanced(by: .milliseconds(999))
+        XCTAssertFalse(state.isUserInitiatedFocusChange)
+        XCTAssertTrue(state.consumeLaunchKeyPress())
+        XCTAssertFalse(state.consumeLaunchKeyPress())
+        state.markLaunchKeyPress()
+        now = now.advanced(by: .seconds(1))
+        XCTAssertFalse(state.consumeLaunchKeyPress())
+        state.markLaunchKeyPress()
+        state.reset()
+        XCTAssertFalse(state.consumeLaunchKeyPress())
+    }
 }

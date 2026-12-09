@@ -28,6 +28,8 @@ Records:
 
 - The six `airlock subscribe` events, with the same fields. `focus-changed` has a window id but no app; the `window-detected` line earlier in the same run names the app.
 - `focus-blocked`: `prevent-focus-stealing` refused a window. Names the rejected window, the previous focus, the effective `mode`, and the `restoreAction` and target Airlock asked macOS to focus. It records the decision, not whether macOS obeyed. Another block for the same window means macOS made it key again.
+- `launch-key-pressed`: the user pressed Return or Enter, in any app. For one second, the next activation that `prevent-focus-stealing` would block is pulled to the focused workspace instead.
+- `window-pulled`: Airlock moved an activated window (`windowId`, `appBundleId`) from `fromWorkspace` to `toWorkspace` and focused it, in place of a `focus-blocked`. A block with no `launch-key-pressed` in the second before it means Airlock saw no Return press.
 - `app-activated`: macOS activated an app (bundle id, pid).
 - `grace-opened`: a user action opened the one-second window in which focus changes are allowed. `source` is mouse-down, mouse-up, hotkey, cli, space-change, or enable. A block with no `grace-opened` in the second before it is a block of an app-initiated activation.
 - `started` (version, git hash, build flavor), `stopping`, `paused`, `resumed`. Starting a debug build pauses the release app.

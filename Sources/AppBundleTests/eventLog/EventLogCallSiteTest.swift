@@ -108,6 +108,19 @@ final class EventLogCallSiteTest: XCTestCase {
         XCTAssertEqual(fixture.records("focus-blocked").count, 0)
     }
 
+    func testLaunchKeyPullIsLoggedInPlaceOfABlock() throws {
+        markLaunchKeyPress()
+        XCTAssertTrue(updateFocusCache(otherWorkspace))
+        XCTAssertEqual(flushedRecords("launch-key-pressed").count, 1)
+        let pull = try XCTUnwrap(fixture.records("window-pulled").singleOrNil())
+        XCTAssertEqual(pull["mode"] as? String, "cross-workspace")
+        XCTAssertEqual(pull["windowId"] as? Int, 3)
+        XCTAssertEqual(pull["appBundleId"] as? String, "dev.airlock.other-test-app")
+        XCTAssertEqual(pull["fromWorkspace"] as? String, "other")
+        XCTAssertEqual(pull["toWorkspace"] as? String, "focused")
+        XCTAssertEqual(fixture.records("focus-blocked").count, 0)
+    }
+
     func testPauseAndResumeAreLoggedOncePerChange() {
         sessionCoordinator.setEnabled(false)
         sessionCoordinator.setEnabled(false)

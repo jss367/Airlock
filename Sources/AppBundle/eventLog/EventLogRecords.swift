@@ -67,6 +67,31 @@ struct GraceOpenedRecord: Encodable, Sendable {
     let source: GraceSource
 }
 
+/// The user pressed Return or keypad Enter, which opens the one-second window in which an activated
+/// app's window is pulled to the focused workspace. Says nothing about where the key went.
+struct LaunchKeyPressedRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "launch-key-pressed"
+}
+
+/// An app was activated right after a launch key press, and `prevent-focus-stealing` would have
+/// blocked its window. Airlock moved the window to the focused workspace and focused it instead.
+struct WindowPulledRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "window-pulled"
+    // periphery:ignore - serialized to JSON
+    let mode: String
+    // periphery:ignore - serialized to JSON
+    let windowId: UInt32
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    /// Equal to `toWorkspace` when `always` blocked a window that was already here
+    // periphery:ignore - serialized to JSON
+    let fromWorkspace: String?
+    // periphery:ignore - serialized to JSON
+    let toWorkspace: String
+}
+
 /// `started`, `stopping`, `paused`, or `resumed`. Every line carries `airlockPid`, which pairs a
 /// `stopping` with its run when a reinstall overlaps the old and new process.
 struct LifecycleRecord: Encodable, Sendable {

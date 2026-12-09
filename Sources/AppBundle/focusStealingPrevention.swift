@@ -2,13 +2,15 @@ import AppKit
 import Common
 import Foundation
 
-/// Owns the two independent grace windows. A monotonic clock keeps wall-clock adjustments from
-/// extending or truncating them; tests can advance time without sleeping.
+/// Owns the three independent windows that follow a user action or an app activation. A monotonic
+/// clock keeps wall-clock adjustments from extending or truncating them; tests can advance time
+/// without sleeping.
 @MainActor
 final class FocusStealingPreventionState {
     private let now: () -> ContinuousClock.Instant
     private var userInitiatedDeadline: ContinuousClock.Instant?
     private var appActivationDeadline: ContinuousClock.Instant?
+    private var launchKeyDeadline: ContinuousClock.Instant?
 
     init(now: @escaping () -> ContinuousClock.Instant = { ContinuousClock().now }) {
         self.now = now
@@ -22,12 +24,24 @@ final class FocusStealingPreventionState {
         appActivationDeadline = now().advanced(by: .milliseconds(500))
     }
 
+    func markLaunchKeyPress() {
+        launchKeyDeadline = now().advanced(by: .seconds(1))
+    }
+
     var isUserInitiatedFocusChange: Bool { userInitiatedDeadline.map { now() < $0 } ?? false }
     var hadRecentAppActivation: Bool { appActivationDeadline.map { now() < $0 } ?? false }
+
+    /// Whether Return was pressed in the last second. One press serves one activation, so asking
+    /// also ends the window.
+    func consumeLaunchKeyPress() -> Bool {
+        defer { launchKeyDeadline = nil }
+        return launchKeyDeadline.map { now() < $0 } ?? false
+    }
 
     func reset() {
         userInitiatedDeadline = nil
         appActivationDeadline = nil
+        launchKeyDeadline = nil
     }
 }
 
@@ -43,6 +57,21 @@ final class FocusStealingPreventionState {
 /// An app activation helps identify app-initiated space changes, but is not itself user intent.
 @MainActor func markRecentAppActivation() { focusStealingPrevention.markRecentAppActivation() }
 @MainActor var hadRecentAppActivation: Bool { focusStealingPrevention.hadRecentAppActivation }
+
+/// Return is how a launcher (Spotlight, Raycast, Alfred) or a terminal command starts an app. Global
+/// key monitors can't see which app got the key, so any Return press counts for one second. Unlike
+/// the grace window it doesn't let focus leave the workspace: `updateFocusCache` moves the activated
+/// window here instead.
+@MainActor func markLaunchKeyPress() {
+    focusStealingPrevention.markLaunchKeyPress()
+    logEvent(LaunchKeyPressedRecord())
+}
+@MainActor func consumeLaunchKeyPress() -> Bool { focusStealingPrevention.consumeLaunchKeyPress() }
+
+/// Return and keypad Enter. A held key repeats, and the repeats say nothing new about intent.
+func isLaunchKeyPress(keyCode: UInt16, isRepeat: Bool) -> Bool {
+    !isRepeat && (keyCode == 36 || keyCode == 76)
+}
 
 @MainActor func resetFocusStealingPreventionForTests() {
     focusStealingPrevention.reset()
