@@ -65,6 +65,7 @@ struct Config: ConvenienceCopyable {
     var focusFlash: FocusFlashSettings = .default
     var modeHints: ModeHintsSettings = .default
     var multiMonitor: MultiMonitorSettings = .default
+    var links: LinksSettings = .default
 
     var onFocusChanged: [any Command] = []
     // var onFocusedWorkspaceChanged: [any Command] = []

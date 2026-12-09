@@ -6,6 +6,7 @@ import SwiftUI
 struct GeneralSettingsPane: View {
     @ObservedObject var model: TrayMenuModel
     @State private var monitorCount = connectedMonitorCount
+    @State private var isDefaultBrowser = isAirlockDefaultBrowser
 
     var body: some View {
         SettingsPane {
@@ -40,12 +41,31 @@ struct GeneralSettingsPane: View {
                     if index > 0 { Divider() }
                     featureRow(feature)
                 }
+                Divider()
+                defaultBrowserRow
             }
             Text("Changes are saved to your config file.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 4)
         }
+    }
+
+    private var defaultBrowserRow: some View {
+        SettingsRow(
+            title: "Open links on the focused workspace",
+            summary: "As the default web browser, \(airlockAppName) receives each link you click and passes it to your browser. The link opens in the browser's window on your workspace, or in a new window if it has none there. Name the browser in the [links] table of the config.",
+        ) {
+            if isDefaultBrowser {
+                Text("\(airlockAppName) is the default browser")
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Make Default Browser") {
+                    makeAirlockDefaultBrowser { isDefaultBrowser = isAirlockDefaultBrowser }
+                }
+            }
+        }
+        .onAppear { isDefaultBrowser = isAirlockDefaultBrowser }
     }
 
     private var appSwitchingScopeRow: some View {
