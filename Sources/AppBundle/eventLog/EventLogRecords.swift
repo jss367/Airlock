@@ -58,6 +58,8 @@ enum GraceSource: String, Encodable, Sendable {
     case cli
     case spaceChange = "space-change"
     case enable
+    /// Airlock handed a link to the browser, which activates because the user clicked the link
+    case link
 }
 
 struct GraceOpenedRecord: Encodable, Sendable {
@@ -90,6 +92,22 @@ struct WindowPulledRecord: Encodable, Sendable {
     let fromWorkspace: String?
     // periphery:ignore - serialized to JSON
     let toWorkspace: String
+}
+
+/// Airlock is the default web browser and passed a link on. The link itself is never logged.
+struct LinkOpenedRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "link-opened"
+    /// `tab` (in the browser's window `windowId` on this workspace), `new-window`, or `forward`
+    /// (the browser chose the window)
+    // periphery:ignore - serialized to JSON
+    let action: String
+    // periphery:ignore - serialized to JSON
+    let browserBundleId: String
+    // periphery:ignore - serialized to JSON
+    let workspace: String
+    // periphery:ignore - serialized to JSON
+    let windowId: UInt32?
 }
 
 /// `started`, `stopping`, `paused`, or `resumed`. Every line carries `airlockPid`, which pairs a

@@ -721,6 +721,44 @@ workspace's window moves focus there.
 prevent-focus-stealing = 'cross-workspace'
 ----
 
+[#open-links]
+=== Links that open on your workspace
+
+A click on a link opens the grace window, and a browser puts a link in the window it used last. When
+that window is on another workspace, focus follows it there. `prevent-focus-stealing` can't stop
+this, because you did click.
+
+To keep links on your workspace, make Airlock the default web browser. Use the button in Airlock's
+Settings under General, or pick Airlock in System Settings under Desktop & Dock. macOS then sends
+each link to Airlock first, and Airlock passes it to your browser:
+
+* The browser has a window on the focused workspace. Airlock focuses that window, and the link
+  opens in it as a tab.
+* The browser's windows are all on other workspaces. Airlock asks the browser for a new window,
+  which opens on the focused workspace. Those other windows aren't touched.
+* The browser isn't running, has no windows, or can't be asked for a new window. Airlock passes
+  the link on and the browser chooses.
+
+Name your browser in the `[links]` table. Without it, Airlock uses the first other browser it finds.
+
+[source,toml]
+----
+[links]
+    browser = 'com.google.Chrome'
+----
+
+Airlock knows how to ask Chrome, Edge, Brave, Vivaldi, and Chromium for a new window. For another
+browser, or to pick a browser profile, set the arguments yourself:
+
+[source,toml]
+----
+[links]
+    browser = 'com.google.Chrome'
+    new-window-args = ['--new-window', '--profile-directory=Default']
+----
+
+While Airlock is paused, or with `enable-window-management = false`, it passes every link on unchanged.
+
 [#deferred-focus]
 === Windows that want attention
 

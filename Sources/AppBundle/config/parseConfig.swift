@@ -138,6 +138,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "focus-flash": Parser(\.focusFlash, parseFocusFlash),
     "mode-hints": Parser(\.modeHints, parseModeHints),
     multiMonitorTableKey: Parser(\.multiMonitor, parseMultiMonitor),
+    "links": Parser(\.links, parseLinks),
 
     keyMappingConfigRootKey: Parser(\.keyMapping, skipParsing(Config().keyMapping)), // Parsed manually
     modeConfigRootKey: Parser(\.modes, skipParsing(Config().modes)), // Parsed manually

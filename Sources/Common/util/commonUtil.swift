@@ -95,6 +95,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
     case appSwitcher
     case quickSwitcher
     case appLauncher
+    case linkOpened
     case missionControl
     case hotkeyBinding
     case startup
@@ -140,6 +141,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .appSwitcher: "app-switcher"
             case .quickSwitcher: "quick-switcher"
             case .appLauncher: "app-launcher"
+            case .linkOpened: "link-opened"
             case .missionControl: "mission-control"
             case .resetManipulatedWithMouse: "reset-manipulated-with-mouse"
             case .socketServer(let args): "socket-server(\(args.kind.rawValue))"
@@ -162,6 +164,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .appSwitcher: "appSwitcher"
             case .quickSwitcher: "quickSwitcher"
             case .appLauncher: "appLauncher"
+            case .linkOpened: "linkOpened"
             case .missionControl: "missionControl"
             case .resetManipulatedWithMouse: "resetManipulatedWithMouse"
             case .socketServer(let args): "socketServer: \(args)"

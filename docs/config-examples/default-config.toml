@@ -107,6 +107,19 @@ on-mode-changed = []
     enabled = true
     binding = 'option-space'
 
+# Airlock can be the default web browser. Set it in Airlock's Settings > General, or in
+# System Settings > Desktop & Dock. macOS then sends each link you click to Airlock, which
+# passes it to your browser so that it opens on the focused workspace: as a tab in the
+# browser's window there, or in a new window if the browser has none there.
+# 'browser' is the bundle id of your browser. Unset, Airlock uses the first other installed
+# browser.
+# 'new-window-args' are the arguments that make the browser open a link in a new window.
+# Unset, Airlock uses ['--new-window'] for Chrome, Edge, Brave, Vivaldi, and Chromium. For any
+# other browser it passes the link on, and the browser chooses the window.
+[links]
+    # browser = 'com.google.Chrome'
+    # new-window-args = ['--new-window', '--profile-directory=Default']
+
 # Pulsing-outline overlay drawn around the focused window so you can see
 # where focus just landed. Useful after workspace switches and other
 # cross-context jumps. The 'flash-focus' command triggers a flash on demand
