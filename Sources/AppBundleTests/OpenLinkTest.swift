@@ -86,5 +86,9 @@ final class OpenLinkTest: XCTestCase {
         assertEquals(pickLinkBrowser(configured: chrome, installed: [airlock, safari]), chrome)
         assertEquals(pickLinkBrowser(configured: nil, installed: [airlock, airlockDebug, safari, chrome]), safari)
         assertEquals(pickLinkBrowser(configured: nil, installed: [airlock, airlockDebug]), nil)
+        // A configured Airlock would send the link back here forever
+        assertEquals(pickLinkBrowser(configured: airlock, installed: [airlock, safari]), safari)
+        assertEquals(pickLinkBrowser(configured: airlockDebug, installed: [safari]), safari)
+        assertEquals(pickLinkBrowser(configured: airlock, installed: [airlock]), nil)
     }
 }

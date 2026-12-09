@@ -104,10 +104,16 @@ struct LinkBrowser: Equatable {
     let url: URL
 }
 
-/// The configured browser if it is installed. Otherwise the first installed app that opens web
-/// links and isn't Airlock, which would send the link straight back here.
+/// Airlock, or one of its variants such as the debug build. Handing a link to it sends the link
+/// straight back here.
+private func isAirlockBundleId(_ bundleId: String) -> Bool {
+    bundleId == stableAirlockAppId || bundleId.hasPrefix(stableAirlockAppId + ".")
+}
+
+/// The configured browser if it is installed and isn't Airlock. Otherwise the first installed app
+/// that opens web links and isn't Airlock.
 func pickLinkBrowser(configured: LinkBrowser?, installed: [LinkBrowser]) -> LinkBrowser? {
-    configured ?? installed.first { $0.bundleId != stableAirlockAppId && !$0.bundleId.hasPrefix(stableAirlockAppId + ".") }
+    configured.flatMap { isAirlockBundleId($0.bundleId) ? nil : $0 } ?? installed.first { !isAirlockBundleId($0.bundleId) }
 }
 
 @MainActor
@@ -115,7 +121,8 @@ private func resolveLinkBrowser() -> LinkBrowser? {
     let configured = config.links.browser.flatMap { bundleId in
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId).map { LinkBrowser(bundleId: bundleId, url: $0) }
     }
-    let installed = configured != nil ? [] : NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
+    let usesConfigured = configured.map { !isAirlockBundleId($0.bundleId) } ?? false
+    let installed = usesConfigured ? [] : NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
         .compactMap { url in Bundle(url: url)?.bundleIdentifier.map { LinkBrowser(bundleId: $0, url: url) } }
     return pickLinkBrowser(configured: configured, installed: installed)
 }
