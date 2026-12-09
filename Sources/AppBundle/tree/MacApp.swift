@@ -27,6 +27,9 @@ final class MacApp: AbstractApp {
     /// Running apps that didn't answer the last attempt to subscribe to their window events, with the wait before
     /// the next attempt. Airlock doesn't manage their windows until they answer
     @MainActor private static var unansweredApps: [pid_t: Duration] = [:]
+    /// Apps that missed the startup scan because they didn't answer. Their windows existed when Airlock started, so
+    /// they are detected as startup windows once the app answers. See `isStartupDetection(of:)`
+    @MainActor static var startupDeferredPids: Set<pid_t> = []
 
     private init(_ nsApp: NSRunningApplication, _ axApp: AXUIElement, _ axSubscriptions: [AxSubscription], _ thread: Thread) {
         self.nsApp = nsApp
@@ -72,6 +75,8 @@ final class MacApp: AbstractApp {
         let pid = nsApp.processIdentifier
         let wip = AwaitableOneTimeBroadcastLatch()
         wipPids[pid] = wip
+        // The result is handled outside of this session, so remember whether it was the startup one
+        let duringStartup = isStartup
 
         let thread = Thread {
             $axTaskLocalAppThreadToken.withValue(AxAppThreadToken(pid: pid, idForDebug: nsApp.idForDebug)) {
@@ -98,7 +103,7 @@ final class MacApp: AbstractApp {
                             scheduleRefreshSession(.appAnswered)
                         }
                     } else {
-                        retryRegistrationLater(nsApp)
+                        retryRegistrationLater(nsApp, duringStartup: duringStartup)
                     }
                     await wip.signalToAll()
                     wipPids[pid] = nil
@@ -113,10 +118,11 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor
-    private static func retryRegistrationLater(_ nsApp: NSRunningApplication) {
+    private static func retryRegistrationLater(_ nsApp: NSRunningApplication, duringStartup: Bool) {
         let pid = nsApp.processIdentifier
         if unansweredApps[pid] == nil {
             logEvent(AppUnansweredRecord(appBundleId: nsApp.bundleIdentifier, pid: pid))
+            if duringStartup { startupDeferredPids.insert(pid) }
         }
         let delay = appRegistrationRetryDelay(after: unansweredApps[pid])
         unansweredApps[pid] = delay
@@ -124,6 +130,7 @@ final class MacApp: AbstractApp {
             try? await Task.sleep(for: delay)
             if nsApp.isTerminated {
                 unansweredApps[pid] = nil
+                startupDeferredPids.remove(pid)
             } else if unansweredApps[pid] != nil, wipPids[pid] == nil {
                 startRegistration(nsApp)
             }
@@ -400,7 +407,10 @@ final class MacApp: AbstractApp {
     }
 
     private func destroy() async {
-        _ = await Task { @MainActor [pid] in _ = MacApp.allAppsMap.removeValue(forKey: pid) }.result
+        _ = await Task { @MainActor [pid] in
+            _ = MacApp.allAppsMap.removeValue(forKey: pid)
+            MacApp.startupDeferredPids.remove(pid)
+        }.result
         for (_, job) in setFrameJobs {
             job.cancel()
         }

@@ -30,7 +30,7 @@ final class MacWindow: Window {
         let data = try await unbindAndGetBindingDataForNewWindow(
             windowId,
             macApp,
-            isStartup || !config.enableWindowManagement
+            isStartupDetection(of: macApp) || !config.enableWindowManagement
                 ? (rect?.center.monitorApproximation ?? mainMonitor).activeWorkspace
                 : focus.workspace,
             window: nil,
@@ -358,7 +358,7 @@ private func onWindowDetected(_ window: Window, beforeCallbacks: @MainActor () a
         beforeCallbacks: beforeCallbacks,
         checkFurther: { $0.checkFurtherCallbacks },
         command: { callback in
-            let event: RefreshSessionEvent = isStartup ? .startup : .onWindowDetected
+            let event: RefreshSessionEvent = isStartupDetection(of: window.app) ? .startup : .onWindowDetected
             _ = try await $refreshSessionEvent.withValue(event) {
                 try await callback.run.runCmdSeq(.defaultEnv.copy(\.windowId, window.windowId), .emptyStdin)
             }
@@ -366,10 +366,21 @@ private func onWindowDetected(_ window: Window, beforeCallbacks: @MainActor () a
     )
 }
 
+/// Whether a window of `app` found now is one that existed when Airlock started. An app that didn't answer during
+/// the startup scan has its windows found later, by the session that follows its answer
+func windowDetectionIsStartup(sessionIsStartup: Bool, appDeferredFromStartup: Bool) -> Bool {
+    sessionIsStartup || appDeferredFromStartup
+}
+
+@MainActor
+func isStartupDetection(of app: any AbstractApp) -> Bool {
+    windowDetectionIsStartup(sessionIsStartup: isStartup, appDeferredFromStartup: MacApp.startupDeferredPids.contains(app.pid))
+}
+
 extension WindowDetectedCallback {
     @MainActor
     func matches(_ window: Window) async throws -> Bool {
-        if let startupMatcher = matcher.duringAirlockStartup, startupMatcher != isStartup {
+        if let startupMatcher = matcher.duringAirlockStartup, startupMatcher != isStartupDetection(of: window.app) {
             return false
         }
         if let regex = matcher.windowTitleRegexSubstring, !(try await window.title).contains(regex) {

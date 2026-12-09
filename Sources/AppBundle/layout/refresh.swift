@@ -150,6 +150,8 @@ private func refresh() async throws {
         for windowId in windowIds {
             try await MacWindow.getOrRegister(windowId: windowId, macApp: app)
         }
+        // The windows the app had at startup are registered now. Windows it opens later are new ones
+        MacApp.startupDeferredPids.remove(app.pid)
     }
 
     // Garbage collect workspaces after apps, because workspaces contain apps.

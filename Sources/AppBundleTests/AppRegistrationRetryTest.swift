@@ -15,4 +15,40 @@ final class AppRegistrationRetryTest: XCTestCase {
         XCTAssertEqual(appRegistrationRetryDelay(after: .seconds(16)), .seconds(30))
         XCTAssertEqual(appRegistrationRetryDelay(after: .seconds(30)), .seconds(30))
     }
+
+    func testWindowsOfAnAppDeferredFromStartupAreStartupWindows() {
+        XCTAssertTrue(windowDetectionIsStartup(sessionIsStartup: false, appDeferredFromStartup: true))
+        XCTAssertTrue(windowDetectionIsStartup(sessionIsStartup: true, appDeferredFromStartup: false))
+    }
+
+    func testWindowsOfAnAppFirstUnansweredAfterStartupAreNew() {
+        XCTAssertFalse(windowDetectionIsStartup(sessionIsStartup: false, appDeferredFromStartup: false))
+    }
+}
+
+@MainActor final class StartupDeferredWindowDetectionTest: XCTestCase {
+    override func setUp() async throws {
+        setUpWorkspacesForTests()
+    }
+
+    override func tearDown() async throws {
+        MacApp.startupDeferredPids = []
+    }
+
+    func testStartupCallbacksMatchWindowsOfAnAppDeferredFromStartup() async throws {
+        let window = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        MacApp.startupDeferredPids.insert(window.app.pid)
+        let duringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: true))
+        let notDuringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: false))
+        XCTAssertTrue(try await duringStartup.matches(window))
+        XCTAssertFalse(try await notDuringStartup.matches(window))
+    }
+
+    func testStartupCallbacksDontMatchWindowsOfOtherApps() async throws {
+        let window = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        let duringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: true))
+        let notDuringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: false))
+        XCTAssertFalse(try await duringStartup.matches(window))
+        XCTAssertTrue(try await notDuringStartup.matches(window))
+    }
 }
