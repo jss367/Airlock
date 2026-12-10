@@ -296,11 +296,7 @@ enum Ax {
     )
     static let sizeAttr = WritableAttrImpl<CGSize>(
         key: kAXSizeAttribute,
-        getter: {
-            var raw: CGSize = .zero
-            check(AXValueGetValue($0 as! AXValue, .cgSize, &raw))
-            return raw
-        },
+        getter: { axGeometryValue($0, .cgSize, CGSize.zero) },
         setter: {
             var size = $0
             return AXValueCreate(.cgSize, &size) as CFTypeRef
@@ -308,11 +304,7 @@ enum Ax {
     )
     static let topLeftCornerAttr = WritableAttrImpl<CGPoint>(
         key: kAXPositionAttribute,
-        getter: {
-            var raw: CGPoint = .zero
-            AXValueGetValue($0 as! AXValue, .cgPoint, &raw)
-            return raw
-        },
+        getter: { axGeometryValue($0, .cgPoint, CGPoint.zero) },
         setter: {
             var size = $0
             return AXValueCreate(.cgPoint, &size) as CFTypeRef
@@ -358,7 +350,18 @@ enum Ax {
 
 let kAXAeroSynthetic = "Aero.synthetic"
 
-private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock {
+/// Unpacks a size or position that another app returned for one of its windows. Apps can return anything for an
+/// attribute, so a value of another type reads as missing instead of crashing Airlock. `zero` only tells the type
+/// to read.
+func axGeometryValue<T>(_ raw: AnyObject, _ type: AXValueType, _ zero: T) -> T? {
+    guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+    var result = zero
+    // The type id was just checked, and Swift has no conditional cast to a CoreFoundation type
+    return AXValueGetValue(raw as! AXValue, type, &result) ? result : nil
+}
+
+/// Nil when another app returned something that isn't a UI element.
+private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock? {
     if isUnitTest {
         if let str = a as? String, let commaIndex = str.firstIndex(of: ",") {
             let windowId = UInt32.init(String(str.prefix(upTo: commaIndex)).removePrefix("AXUIElement(AxWindowId="))
@@ -374,15 +377,15 @@ private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock {
         }
         die("Can't convert \(a) to AxUiElementMock")
     }
-    return a as! AXUIElement
+    // Swift has no conditional cast to a CoreFoundation type, so compare the type id first
+    return CFGetTypeID(a) == AXUIElementGetTypeID() ? (a as! AXUIElement) : nil
 }
 
 typealias WindowIdAndAxUiElement = (windowId: UInt32, ax: AXUIElement)
 typealias WindowIdAndAxUiElementMock = (windowId: UInt32, ax: AxUiElementMock)
 
 private func windowOrNil(_ any: Any?) -> WindowIdAndAxUiElementMock? {
-    guard let any else { return nil }
-    let potentialWindow = castToAxUiElementMock(any as AnyObject)
+    guard let any, let potentialWindow = castToAxUiElementMock(any as AnyObject) else { return nil }
     // Filter out non-window objects (e.g. Finder's desktop)
     let windowId = potentialWindow.containingWindowId()
     if let windowId {
