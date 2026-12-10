@@ -20,34 +20,20 @@ struct SummonAppCommand: Command {
             return true
         }
 
-        // Check if the app is already running and has windows. --new-window can start several
-        // processes for one bundle id, so look at every matching process, not the first one
-        let runningPids: Set<pid_t> = installedApp.bundleIdentifier.map { bundleId in
+        // --new-window can start several processes for one bundle id, so look at every matching process
+        let managedPids: Set<pid_t> = installedApp.bundleIdentifier.map { bundleId in
             Set(MacApp.allAppsMap.values.filter { $0.rawAppBundleId == bundleId }.map(\.pid))
         } ?? []
-
-        if !runningPids.isEmpty {
-            // App is running — find its windows
-            let appWindows = Workspace.all
-                .flatMap { ws in ws.allLeafWindowsRecursive.filter { runningPids.contains($0.app.pid) } }
-
-            let currentWorkspace = focus.workspace
-            let windowOnCurrentWs = appWindows.first { $0.nodeWorkspace == currentWorkspace }
-
-            if args.newWindowIfAbsent && windowOnCurrentWs == nil {
-                return try await openNewWindow(appName: appName, pids: runningPids, on: currentWorkspace, io: io)
-            }
-            if let window = windowOnCurrentWs ?? appWindows.first {
+        let currentWorkspace = focus.workspace
+        switch summonAppAction(managedPids: managedPids, newWindowIfAbsent: args.newWindowIfAbsent, workspace: currentWorkspace) {
+            case .summon(let window):
                 return summonAppWindow(window, to: currentWorkspace, io: io)
-            } else {
-                // Running but no windows — launch a new instance
-                launchNewInstance(installedApp)
-            }
-        } else {
-            launchNewInstance(installedApp)
+            case .openNewWindow:
+                return try await openNewWindow(appName: appName, pids: managedPids, on: currentWorkspace, io: io)
+            case .open:
+                openApp(installedApp)
+                return true
         }
-
-        return true
     }
 
     /// Asks the running app for a new window through its menu bar, so the app's other windows stay on their
@@ -66,6 +52,8 @@ struct SummonAppCommand: Command {
         return io.err("\(appName) has no enabled menu item titled 'New Window' (the title must be in English)")
     }
 
+    /// Starts another process of the app, even if one is running. Only --new-window asks for this: an app that
+    /// allows one copy at a time, such as iTerm2, answers it with an "already running" dialog
     private func launchNewInstance(_ app: InstalledAppInfo) {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
@@ -73,6 +61,36 @@ struct SummonAppCommand: Command {
         config.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config)
     }
+
+    /// Launches the app, or activates it if it is running. Like a click on its Dock icon, activating a running app
+    /// asks it to reopen, and most apps open a window if they have none
+    private func openApp(_ app: InstalledAppInfo) {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: app.url, configuration: config)
+    }
+}
+
+enum SummonAppAction {
+    /// Focus this window, moving it to the current workspace if it is elsewhere
+    case summon(Window)
+    /// Choose New Window from the app's menu bar
+    case openNewWindow
+    /// Launch the app, or activate it if it is running
+    case open
+}
+
+/// `managedPids` are the app's processes whose windows Airlock manages. An app can be running without being among
+/// them: it may still be launching, or it may not answer Accessibility requests because it hangs. So no managed
+/// process doesn't mean the app isn't running, and `.open` must never start a second copy of it
+@MainActor
+func summonAppAction(managedPids: Set<pid_t>, newWindowIfAbsent: Bool, workspace: Workspace) -> SummonAppAction {
+    guard !managedPids.isEmpty else { return .open }
+    let appWindows = Workspace.all.flatMap { $0.allLeafWindowsRecursive.filter { managedPids.contains($0.app.pid) } }
+    let windowOnWorkspace = appWindows.first { $0.nodeWorkspace == workspace }
+    if newWindowIfAbsent && windowOnWorkspace == nil { return .openNewWindow }
+    if let window = windowOnWorkspace ?? appWindows.first { return .summon(window) }
+    return .open
 }
 
 /// Existing-window path, separate from app discovery and launching so it can be tested with synthetic windows.

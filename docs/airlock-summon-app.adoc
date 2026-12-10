@@ -21,6 +21,7 @@ airlock summon-app [-h|--help] [--new-window|--new-window-if-absent] <app-name>
 
 If the app is running and has a window on the current workspace, focus it.
 If the app is running but its windows are on another workspace, move one to the current workspace.
+If the app is running without a window Airlock manages, activate it. Like a click on its Dock icon, this asks the app to reopen, and most apps open a window if they have none.
 If the app is not running, launch it.
 
 Moving a window suits apps that keep a single window, such as a music player or a chat app.
@@ -32,13 +33,16 @@ Windows on other workspaces stay where they are.
 include::./util/conditional-options-header.adoc[]
 
 -h, --help:: Print help
---new-window:: Always launch a new instance of the application instead of summoning an existing window.
+--new-window::
+Always launch a new instance of the application instead of summoning an existing window.
+Some apps, such as iTerm2, show an "already running" dialog for a second copy.
 --new-window-if-absent::
 If the app has no window on the current workspace, open a new window instead of moving one from another workspace.
 Airlock opens the window by choosing *New Window* from the app's menu bar, and focuses it when it appears.
 The command fails if the running app has no *New Window* menu item.
 Airlock matches the English title, so the command also fails for an app running in another language.
 If the app is not running, Airlock launches it.
+If the app is running but doesn't answer Airlock, for example because it hangs, Airlock activates it.
 
 // =========================================================== Arguments
 include::./util/conditional-arguments-header.adoc[]
