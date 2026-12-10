@@ -32,6 +32,7 @@ Records:
 - `window-pulled`: Airlock moved an activated window (`windowId`, `appBundleId`) from `fromWorkspace` to `toWorkspace` and focused it, in place of a `focus-blocked`. A block with no `launch-key-pressed` in the second before it means Airlock saw no Return press.
 - `link-opened`: Airlock is the default web browser and passed a clicked link to `browserBundleId` while `workspace` was focused. `action` is `tab` (the link went to the browser's window `windowId` on that workspace), `new-window` (the browser had no window there), or `forward` (the browser chose the window, so focus may follow it to another workspace). The link itself is not logged.
 - `app-activated`: macOS activated an app (bundle id, pid).
+- `app-unanswered`: a running app (bundle id, pid) didn't answer when Airlock asked for its window events. A launching app does this briefly. A hung or suspended one keeps doing it, and Airlock doesn't manage its windows until `app-answered` follows for the same pid. Airlock asks again on its own, waiting up to 30 seconds between attempts.
 - `grace-opened`: a user action opened the one-second window in which focus changes are allowed. `source` is mouse-down, mouse-up, hotkey, cli, space-change, enable, or link (Airlock passed a clicked link to the browser). A block with no `grace-opened` in the second before it is a block of an app-initiated activation.
 - `started` (version, git hash, build flavor), `stopping`, `paused`, `resumed`. Starting a debug build pauses the release app.
 - `heartbeat`: written after an awake minute with no other line.

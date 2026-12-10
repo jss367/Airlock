@@ -30,7 +30,7 @@ final class RefreshSessionEventTriggerTest: XCTestCase {
     func testArgumentlessTriggersAreKebabCase() {
         let triggers: [RefreshSessionEvent] = [
             .configAutoReload, .globalObserverLeftMouseUp, .menuBarButton, .hotkeyBinding, .startup,
-            .appSwitcher, .quickSwitcher, .appLauncher, .linkOpened, .missionControl,
+            .appSwitcher, .quickSwitcher, .appLauncher, .linkOpened, .appAnswered, .missionControl,
             .resetManipulatedWithMouse, .onFocusedMonitorChanged, .onFocusChanged, .onModeChanged,
             .onWindowDetected,
         ]

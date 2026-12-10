@@ -24,6 +24,12 @@ final class MacApp: AbstractApp {
 
     @MainActor static var allAppsMap: [pid_t: MacApp] = [:]
     @MainActor private static var wipPids: [pid_t: AwaitableOneTimeBroadcastLatch] = [:]
+    /// Running apps that didn't answer the last attempt to subscribe to their window events, with the wait before
+    /// the next attempt. Airlock doesn't manage their windows until they answer
+    @MainActor private static var unansweredApps: [pid_t: Duration] = [:]
+    /// Apps that missed the startup scan because they didn't answer. Their windows existed when Airlock started, so
+    /// they are detected as startup windows once the app answers. See `isStartupDetection(of:)`
+    @MainActor static var startupDeferredPids: Set<pid_t> = []
 
     private init(_ nsApp: NSRunningApplication, _ axApp: AXUIElement, _ axSubscriptions: [AxSubscription], _ thread: Thread) {
         self.nsApp = nsApp
@@ -52,41 +58,82 @@ final class MacApp: AbstractApp {
         while true {
             if let existing = allAppsMap[pid] { return existing }
             try checkCancellation()
+            // The app didn't answer. Waiting for it here would hold up the windows of every other app
+            if unansweredApps[pid] != nil { return nil }
             if let wip = wipPids[pid] {
                 try await wip.await()
                 continue
             }
-            let wip = AwaitableOneTimeBroadcastLatch()
-            wipPids[pid] = wip
+            startRegistration(nsApp)
+        }
+    }
 
-            let thread = Thread {
-                $axTaskLocalAppThreadToken.withValue(AxAppThreadToken(pid: pid, idForDebug: nsApp.idForDebug)) {
-                    let axApp = AXUIElementCreateApplication(nsApp.processIdentifier)
-                    let handlers: HandlerToNotifKeyMapping = [
-                        (refreshObs, [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification]),
-                    ]
-                    let job = RunLoopJob()
-                    let subscriptions: [AxSubscription]
-                    do {
-                        subscriptions = try AxSubscription.bulkSubscribe(nsApp, axApp, job, handlers)
-                    } catch {
-                        logAppError(error, operation: "Subscribing to app window events")
-                        subscriptions = []
-                    }
-                    let isGood = !subscriptions.isEmpty
-                    let app = isGood ? MacApp(nsApp, axApp, subscriptions, Thread.current) : nil
-                    Task { @MainActor in
+    /// Subscribes to the app's window events on a thread of its own. An app that is launching, hung, or suspended
+    /// doesn't answer, so the result arrives in `allAppsMap` or `unansweredApps` and `wipPids` tells when
+    @MainActor
+    private static func startRegistration(_ nsApp: NSRunningApplication) {
+        let pid = nsApp.processIdentifier
+        let wip = AwaitableOneTimeBroadcastLatch()
+        wipPids[pid] = wip
+        // The result is handled outside of this session, so remember whether it was the startup one
+        let duringStartup = isStartup
+
+        let thread = Thread {
+            $axTaskLocalAppThreadToken.withValue(AxAppThreadToken(pid: pid, idForDebug: nsApp.idForDebug)) {
+                let axApp = AXUIElementCreateApplication(nsApp.processIdentifier)
+                let handlers: HandlerToNotifKeyMapping = [
+                    (refreshObs, [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification]),
+                ]
+                let job = RunLoopJob()
+                let subscriptions: [AxSubscription]
+                do {
+                    subscriptions = try AxSubscription.bulkSubscribe(nsApp, axApp, job, handlers)
+                } catch {
+                    logAppError(error, operation: "Subscribing to app window events")
+                    subscriptions = []
+                }
+                let isGood = !subscriptions.isEmpty
+                let app = isGood ? MacApp(nsApp, axApp, subscriptions, Thread.current) : nil
+                Task { @MainActor in
+                    if let app {
                         allAppsMap[pid] = app
-                        await wip.signalToAll()
-                        wipPids[pid] = nil
+                        // Nobody waited for this app, so nothing else will look for its windows
+                        if unansweredApps.removeValue(forKey: pid) != nil {
+                            logEvent(AppAnsweredRecord(appBundleId: nsApp.bundleIdentifier, pid: pid))
+                            scheduleRefreshSession(.appAnswered)
+                        }
+                    } else {
+                        retryRegistrationLater(nsApp, duringStartup: duringStartup)
                     }
-                    if isGood {
-                        CFRunLoopRun()
-                    }
+                    await wip.signalToAll()
+                    wipPids[pid] = nil
+                }
+                if isGood {
+                    CFRunLoopRun()
                 }
             }
-            thread.name = "AxAppThread \(nsApp.idForDebug)"
-            thread.start()
+        }
+        thread.name = "AxAppThread \(nsApp.idForDebug)"
+        thread.start()
+    }
+
+    @MainActor
+    private static func retryRegistrationLater(_ nsApp: NSRunningApplication, duringStartup: Bool) {
+        let pid = nsApp.processIdentifier
+        if unansweredApps[pid] == nil {
+            logEvent(AppUnansweredRecord(appBundleId: nsApp.bundleIdentifier, pid: pid))
+            if duringStartup { startupDeferredPids.insert(pid) }
+        }
+        let delay = appRegistrationRetryDelay(after: unansweredApps[pid])
+        unansweredApps[pid] = delay
+        Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            if nsApp.isTerminated {
+                unansweredApps[pid] = nil
+                startupDeferredPids.remove(pid)
+            } else if unansweredApps[pid] != nil, wipPids[pid] == nil {
+                startRegistration(nsApp)
+            }
         }
     }
 
@@ -360,7 +407,10 @@ final class MacApp: AbstractApp {
     }
 
     private func destroy() async {
-        _ = await Task { @MainActor [pid] in _ = MacApp.allAppsMap.removeValue(forKey: pid) }.result
+        _ = await Task { @MainActor [pid] in
+            _ = MacApp.allAppsMap.removeValue(forKey: pid)
+            MacApp.startupDeferredPids.remove(pid)
+        }.result
         for (_, job) in setFrameJobs {
             job.cancel()
         }
@@ -391,6 +441,14 @@ final class MacApp: AbstractApp {
             }
         } ?? .cancelled
     }
+}
+
+/// How long to wait before asking an app again, after an attempt that followed a wait of `previous` got no answer.
+/// A launching app answers within a moment. A hung one may never answer, and each attempt costs a thread that blocks
+/// until macOS gives up, so the waits double up to half a minute.
+func appRegistrationRetryDelay(after previous: Duration?) -> Duration {
+    guard let previous else { return .milliseconds(100) }
+    return min(previous * 2, .seconds(30))
 }
 
 private final class AxWindow {
