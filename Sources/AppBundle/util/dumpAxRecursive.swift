@@ -56,6 +56,8 @@ private func prettyValue(_ value: Any?, recursionDepth: Int) -> Json {
         return .bool(value)
     }
     if let value {
+        // Strings, numbers that aren't integers, and AXValue geometry are printed as they describe themselves
+        guard CFGetTypeID(value as CFTypeRef) == AXUIElementGetTypeID() else { return .string(String(describing: value)) }
         let ax = value as! AXUIElement
         if ax.get(Ax.roleAttr) == kAXButtonRole {
             return .dict(dumpAxRecursive(ax, .button, recursionDepth: recursionDepth))

@@ -14,11 +14,8 @@ func getWindowLevel(for windowId: UInt32) -> MacOsWindowLevel? {
     for elem in cfArray {
         let dict = elem as NSDictionary
 
-        guard let _windowLayer = dict[kCGWindowLayer] else { continue }
-        let windowLayer = ((_windowLayer as! CFNumber) as NSNumber).intValue
-
-        guard let _windowId = dict[kCGWindowNumber] else { continue }
-        let windowId = ((_windowId as! CFNumber) as NSNumber).uint32Value
+        guard let windowLayer = (dict[kCGWindowLayer] as? NSNumber)?.intValue else { continue }
+        guard let windowId = (dict[kCGWindowNumber] as? NSNumber)?.uint32Value else { continue }
 
         result[windowId] = .new(windowLevel: windowLayer)
     }
