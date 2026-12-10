@@ -110,4 +110,46 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(focus.workspace === elsewhere)
         XCTAssertNil(summonedWindowRequest)
     }
+
+    func testAppWithoutManagedProcessIsOpenedEvenWithNewWindowIfAbsent() {
+        // A running app that doesn't answer Accessibility has no managed process. Opening it must activate the
+        // running copy, so the action can't be a new window, and the command never starts a second copy for it
+        let action = summonAppAction(managedPids: [], newWindowIfAbsent: true, workspace: focus.workspace)
+
+        guard case .open = action else { return XCTFail("Expected .open, got \(action)") }
+    }
+
+    func testManagedAppWithoutWindowsIsOpened() {
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: false, workspace: focus.workspace)
+
+        guard case .open = action else { return XCTFail("Expected .open, got \(action)") }
+    }
+
+    func testWindowOnCurrentWorkspaceIsPreferred() {
+        let workspace = focus.workspace
+        _ = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
+        let local = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: true, workspace: workspace)
+
+        guard case .summon(let window) = action else { return XCTFail("Expected .summon, got \(action)") }
+        XCTAssertTrue(window === local)
+    }
+
+    func testWindowOnOtherWorkspaceIsMovedWithoutNewWindowIfAbsent() {
+        let remote = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
+
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: false, workspace: focus.workspace)
+
+        guard case .summon(let window) = action else { return XCTFail("Expected .summon, got \(action)") }
+        XCTAssertTrue(window === remote)
+    }
+
+    func testNewWindowIfAbsentOpensNewWindowWhenWindowsAreElsewhere() {
+        _ = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
+
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: true, workspace: focus.workspace)
+
+        guard case .openNewWindow = action else { return XCTFail("Expected .openNewWindow, got \(action)") }
+    }
 }
