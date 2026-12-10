@@ -40,15 +40,19 @@ final class AppRegistrationRetryTest: XCTestCase {
         MacApp.startupDeferredPids.insert(window.app.pid)
         let duringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: true))
         let notDuringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: false))
-        XCTAssertTrue(try await duringStartup.matches(window))
-        XCTAssertFalse(try await notDuringStartup.matches(window))
+        let matchesDuringStartup = try await duringStartup.matches(window)
+        let matchesNotDuringStartup = try await notDuringStartup.matches(window)
+        XCTAssertTrue(matchesDuringStartup)
+        XCTAssertFalse(matchesNotDuringStartup)
     }
 
     func testStartupCallbacksDontMatchWindowsOfOtherApps() async throws {
         let window = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
         let duringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: true))
         let notDuringStartup = WindowDetectedCallback(matcher: WindowDetectedCallbackMatcher(duringAirlockStartup: false))
-        XCTAssertFalse(try await duringStartup.matches(window))
-        XCTAssertTrue(try await notDuringStartup.matches(window))
+        let matchesDuringStartup = try await duringStartup.matches(window)
+        let matchesNotDuringStartup = try await notDuringStartup.matches(window)
+        XCTAssertFalse(matchesDuringStartup)
+        XCTAssertTrue(matchesNotDuringStartup)
     }
 }
