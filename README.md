@@ -2,9 +2,13 @@
 
 Airlock is a workspace and tiling window manager for macOS, built around keeping each workspace focused on its own apps and windows.
 
+![Airlock switches between Work apps, expands to all workspaces, and brings Chat over from Home](assets/workspace-switching.gif)
+
+Hold **⌘Tab** and press **Space** or **A** to see every workspace. Release **⌘** to visit a window, or press **Return** to bring it here. **Send Window Back** in the menu bar restores its original placement. The demo uses sample windows in Airlock’s switcher.
+
 When Airlock claims Cmd+Tab, it temporarily disables the matching native app-switcher hotkey. It restores keys it owns on pause, normal quit, and SIGTERM/SIGHUP while its event loop is responsive. After a fatal crash or force kill, relaunch Airlock to restore those keys; recovery runs before the Accessibility permission wait. Logging out also resets the native hotkeys.
 
-When Airlock quits normally, gets SIGTERM or SIGHUP, or updates itself, it saves which workspace each window is on to `~/Library/Application Support/dev.airlock/workspace-state.json`. On the next launch it puts each window that is still open back on its workspace, at its floating position or its place in the tiling layout, and shows the same workspace on each monitor. A force kill doesn't save, and windows opened while Airlock was off land on the visible workspace as usual. The file is read once and deleted.
+When Airlock quits normally, gets SIGTERM or SIGHUP, or updates itself, it saves which workspace each window is on to `~/Library/Application Support/dev.airlock/workspace-state.json`. On the next launch it puts each window that is still open back on its workspace, at its floating position or its place in the tiling layout, and shows the same workspace on each monitor. While managing windows, Airlock also checks for layout changes every 30 seconds and atomically saves a checkpoint when needed. After a crash or force quit, recovery uses the last checkpoint. Windows opened while Airlock was off land on the visible workspace as usual.
 
 ## Features
 
@@ -16,6 +20,15 @@ When Airlock quits normally, gets SIGTERM or SIGHUP, or updates itself, it saves
 - **No need to disable System Integrity Protection.** Airlock manages windows through macOS Accessibility permissions.
 
 The app switcher size can be changed in Settings → Appearance. App icons wrap into centered rows when they exceed the available width. Cmd+Tab follows the apps from left to right, then continues on the next row; Shift+Cmd+Tab reverses that order. The window preview strip scrolls horizontally. When the apps in the switcher come from more than one workspace, as with `app-switching-scope = 'all'` or `shared-workspaces`, each app icon and window preview shows its workspace name in a corner badge. When the panel is taller than the usable screen, scroll vertically to reach all content and the key hints.
+
+## Try a project workspace
+
+- **Workspace Templates → New Coding Project…** opens a folder in your chosen editor and Terminal alongside a browser. Save a layout of your own with **Save Current Workspace…**.
+- **Settings → General → App preferences** lets you bring an app here, visit it, open a window per workspace, follow a project folder, or assign it to a workspace.
+- **⌃⌥W** opens the overview. Pin your favorite hints, colors, and icons in the [workspace configuration](docs/guide.adoc#workspace-preferences).
+- **⌥Space** searches local windows and apps. **⌥Return** brings a selected window here. Start a query with `?` and press Return to search Google.
+- **Recent Activity** shows blocked focus requests and automatic moves. **Undo Last Window Action** reverses a move, summon, resize, or layout change.
+- **About Airlock → Welcome to Airlock → Try Workspace Switching** lets you practice with sample windows.
 
 ## Status and installation
 

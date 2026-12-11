@@ -177,7 +177,7 @@ private final class QuickSwitcherPanel: NSPanelHud, AppLauncherPresentation {
                 moveSelection(by: -1)
                 return true
             case 36, 76: // Return, Enter
-                if let item = model.selectedItem { activate(item) }
+                if let item = model.selectedItem { activate(item, bringHere: event.modifierFlags.contains(.option)) }
                 return true
             case 53: // Escape
                 Task { @MainActor in dismissQuickSwitcher() }
@@ -198,7 +198,7 @@ private final class QuickSwitcherPanel: NSPanelHud, AppLauncherPresentation {
         ])
     }
 
-    private func activate(_ item: SwitcherItem) {
+    private func activate(_ item: SwitcherItem, bringHere: Bool = false) {
         switch item.kind {
             case .installedApp(let url, let bundleIdentifier):
                 openAppFromLauncher(url: url, bundleIdentifier: bundleIdentifier, event: model.scope.sessionEvent) { dismiss(restoreFocus: $0) }
@@ -221,7 +221,7 @@ private final class QuickSwitcherPanel: NSPanelHud, AppLauncherPresentation {
                                     focusWorkspaceFromUi(Workspace.get(byName: name))
                                 case .window(let id, _, _):
                                     if let window = Window.get(byId: id) {
-                                        focusWindowFromUi(window)
+                                        if bringHere { bringWindowHere(window) } else { focusWindowFromUi(window) }
                                     }
                                 default:
                                     break
@@ -371,16 +371,26 @@ private struct SwitcherRow: View {
                     .foregroundStyle(isSelected ? .white : .secondary)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isSelected ? .white : .primary)
-                    .lineLimit(1)
+                Group {
+                    if case .workspace(let name) = item.kind { workspaceLabel(name) } else { Text(item.title) }
+                }
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .lineLimit(1)
                 Text(item.subtitle)
                     .font(.system(size: 11))
                     .foregroundStyle(isSelected ? .white.opacity(0.7) : .secondary)
                     .lineLimit(1)
             }
             Spacer()
+            if case .window(_, _, let name) = item.kind {
+                if config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil {
+                    workspaceLabel(name).font(.caption.bold())
+                }
+                if isSelected && name != focus.workspace.name {
+                    Text("⌥↩ Bring here").font(.caption).foregroundStyle(.white)
+                }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

@@ -59,7 +59,9 @@ struct ResizeCommand: Command {
 @MainActor
 private func resizeFloatingWindow(_ window: Window, _ args: ResizeCmdArgs) async throws -> Bool {
     guard window.parent is Workspace || window.parent is TilingContainer else { return false }
-    guard let size = try await window.getAxSize() else { return false }
+    guard let rect = try await window.getAxRect() else { return false }
+    WindowPlacement.note(rect, for: window)
+    let size = rect.size
     guard window.isBound else { return false }
     if args.floating, let workspace = window.nodeWorkspace {
         window.bindAsFloatingWindow(to: workspace)

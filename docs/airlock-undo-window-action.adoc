@@ -1,0 +1,31 @@
+= airlock-undo-window-action(1)
+include::util/man-attributes.adoc[]
+// tag::purpose[]
+:manpurpose: Undo the last window action
+// end::purpose[]
+:manname: airlock-undo-window-action
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+airlock undo-window-action [-h|--help]
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}.
+
+Undo one move, summon, send back, resize, frame, fullscreen, or tiling layout command. Closed windows are never reopened.
+// end::body[]
+
+// =========================================================== Options
+include::util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

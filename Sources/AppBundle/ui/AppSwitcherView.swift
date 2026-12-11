@@ -204,7 +204,7 @@ struct AppSwitcherContent: View {
 
             Divider()
 
-            KeyHintFooter(layout: layout)
+            KeyHintFooter(layout: layout, scope: state.scope)
         }
         .frame(width: width)
         .background(.ultraThickMaterial)
@@ -296,18 +296,20 @@ private struct SelectionBackground: View {
 
 /// A workspace name drawn like a key cap, so it doesn't read as the window count badge
 private struct WorkspaceBadge: View {
-    let text: String
+    let names: [String]
     let layout: AppSwitcherLayout
 
     var body: some View {
-        Text(text)
-            .font(.system(size: layout.fontSize(11), weight: .semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .padding(.horizontal, 5)
-            .frame(minWidth: layout.fontSize(18), minHeight: layout.fontSize(18))
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.25), lineWidth: 1))
+        HStack(spacing: 3) {
+            ForEach(names, id: \.self) { name in workspaceLabel(name) }
+        }
+        .font(.system(size: layout.fontSize(11), weight: .semibold))
+        .foregroundStyle(.primary)
+        .lineLimit(1)
+        .padding(.horizontal, 5)
+        .frame(minWidth: layout.fontSize(18), minHeight: layout.fontSize(18))
+        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.25), lineWidth: 1))
     }
 }
 
@@ -338,7 +340,7 @@ private struct AppIconView: View {
             // Drawn over the icon's corner, so the row keeps its height whether or not it shows
             .overlay(alignment: .bottomLeading) {
                 if showsWorkspaces {
-                    WorkspaceBadge(text: group.workspaces.joined(separator: ", "), layout: layout)
+                    WorkspaceBadge(names: group.workspaces, layout: layout)
                         .frame(maxWidth: layout.iconSize + 8, alignment: .leading)
                         .offset(x: -4, y: 4)
                 }
@@ -385,7 +387,7 @@ private struct WindowTile: View {
             // Drawn over the thumbnail's corner, so the tile keeps its size whether or not it shows
             .overlay(alignment: .topLeading) {
                 if showsWorkspace {
-                    WorkspaceBadge(text: window.workspace, layout: layout)
+                    WorkspaceBadge(names: [window.workspace], layout: layout)
                         .frame(maxWidth: layout.thumbnailSize.width, alignment: .leading)
                         .padding(layout.length(6))
                 }
@@ -408,6 +410,7 @@ private struct WindowTile: View {
 /// keeps the size it measured when it opened
 private struct KeyHintFooter: View {
     let layout: AppSwitcherLayout
+    let scope: AppSwitchingScope
 
     var body: some View {
         WrappingRow(spacing: 16, lineSpacing: 6) {
@@ -422,7 +425,7 @@ private struct KeyHintFooter: View {
                                 .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.quaternary))
                         }
                     }
-                    Text(hint.title)
+                    Text(hint.title == "Toggle scope" ? (scope == .all ? "Local apps" : "All apps") : hint.title)
                         .font(.system(size: layout.fontSize(12)))
                 }
                 .fixedSize()

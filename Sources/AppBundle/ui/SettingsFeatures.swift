@@ -88,7 +88,7 @@ let preventFocusStealingRequirement: FeatureRequirement = .windowManagement
     ),
     BoolFeature(
         title: "Quick switcher",
-        summary: "A searchable panel of every window, workspace, and installed app, opened with ⌥Space unless you rebind it. Picking a window on another workspace switches you there, picking an app opens it, and a search with no match can go to the web.",
+        summary: "A searchable panel of every window, workspace, and installed app, opened with ⌥Space unless you rebind it. Picking a window on another workspace switches you there, picking an app opens it, and typing ? before your query searches Google on Return.",
         table: "quick-switcher", key: "enabled", isOn: { config.quickSwitcher.enabled },
     ),
     BoolFeature(

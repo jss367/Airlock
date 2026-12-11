@@ -66,6 +66,22 @@ func appLauncherAction(runningPids: Set<pid_t>, workspace: Workspace) -> AppLaun
 /// Airlock's focused window if its argument is true
 @MainActor
 func openAppFromLauncher(url: URL, bundleIdentifier: String?, event: RefreshSessionEvent, dismiss: (_ restoreFocus: Bool) -> Void) {
+    if let id = bundleIdentifier, config.appBehavior[id] != nil || config.appWorkspaces[id] != nil {
+        guard let token: RunSessionGuard = .isServerEnabled else { dismiss(false); return }
+        dismiss(false)
+        let app = InstalledAppInfo(name: url.deletingPathExtension().lastPathComponent, bundleIdentifier: id, url: url)
+        Task {
+            await withErrorReporting("Opening an app", userMessage: "Airlock could not open this app.") {
+                try await runLightSession(event, token) {
+                    let io = CmdIo(stdin: .emptyStdin)
+                    if try await !SummonAppCommand.activate(app, io: io) {
+                        MessageModel.shared.message = Message(description: "Can't Open App", body: io.stderr.joined(separator: "\n"))
+                    }
+                }
+            }
+        }
+        return
+    }
     let runningPids = bundleIdentifier.map { bundleId in
         MacApp.allAppsMap.values.filter { $0.rawAppBundleId == bundleId }.map(\.pid).toSet()
     } ?? []
@@ -91,8 +107,10 @@ func openAppFromLauncher(url: URL, bundleIdentifier: String?, event: RefreshSess
             Task {
                 await withErrorReporting("Summoning an app window", userMessage: "Airlock could not bring the app window to this workspace.") {
                     try await runAppLauncherWindowSession(window, admission: admission, event: event) {
-                        _ = window.bindAsFloatingWindow(to: workspace)
-                        _ = window.focusWindow()
+                        let io = CmdIo(stdin: .emptyStdin)
+                        if !summonAppWindow(window, to: workspace, io: io) {
+                            MessageModel.shared.message = Message(description: "Can't Bring Window Here", body: io.stderr.joined(separator: "\n"))
+                        }
                     }
                 }
             }

@@ -36,6 +36,30 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertEqual(a.tiling.children.count, 2)
     }
 
+    func testInterruptedStartupKeepsLastCheckpointForNextLaunch() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "workspace-state.json")
+        let (a, b) = makeWorld()
+        XCTAssertTrue(a.focusWorkspace())
+        let state = SavedWorkspaceState.capture(floatingPosition: checkpointPosition)
+        XCTAssertTrue(writeWorkspaceState(state, to: file))
+        let startup = Workspace.get(byName: name + "_startup")
+        let windows = a.allLeafWindowsRecursive + b.allLeafWindowsRecursive
+        for window in windows {
+            window.bind(to: startup.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        }
+        // Simulate a crash after reading the checkpoint but before finishing startup.
+        loadSavedWorkspaceState(from: file)
+        beginRestoringSavedWorkspaces(nil)
+        loadSavedWorkspaceState(from: file)
+        for window in windows {
+            XCTAssertTrue(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: window))
+        }
+        XCTAssertTrue(finishRestoringSavedWorkspaces())
+        XCTAssertEqual(SavedWorkspaceState.capture(floatingPosition: checkpointPosition), state)
+    }
+
     func testCaptureSkipsEmptyWorkspaces() {
         _ = makeWorld()
         _ = Workspace.get(byName: name + "_empty")

@@ -31,6 +31,7 @@ private func getStubWorkspace(forPoint point: CGPoint) -> Workspace {
 }
 
 final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
+    var projectFolder: URL?
     private(set) var name: String
     nonisolated private var nameLogicalSegments: StringLogicalSegments
     /// `assignedMonitorPoint` must be interpreted only when the workspace is invisible
@@ -127,6 +128,10 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
 
         // Update focus tracking
         updateFocusWorkspaceName(from: oldName, to: newName)
+        windowHistory.reset()
+        for window in Workspace.all.flatMap(\.allLeafWindowsRecursive) where window.summonOrigin?.workspaceName == oldName {
+            window.summonOrigin?.workspaceName = newName
+        }
 
         // The cache stores workspaces by name. Restoring it would bring the old workspace back
         resetClosedWindowsCache()

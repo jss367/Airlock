@@ -19,6 +19,7 @@ public func menuBar(viewModel: TrayMenuModel) -> some Scene {
                     }
                 }
             }
+            TemplateMenu()
             Button("Rename Current Workspace…") {
                 renameWorkspaceFromMenu(viewModel.workspaces.first(where: \.isFocused)?.name ?? focus.workspace.name, token)
             }
@@ -35,6 +36,15 @@ public func menuBar(viewModel: TrayMenuModel) -> some Scene {
         }
         .keyboardShortcut(hints.workspaceOverview)
         .disabled(!viewModel.isEnabled)
+        Divider()
+        Button("Send Window Back") {
+            let window = focus.windowOrNil
+            runWindowMenuAction { windowHistory.sendBack(window, $0) }
+        }.disabled(!viewModel.isEnabled || focus.windowOrNil?.summonOrigin == nil)
+        Button("Undo Last Window Action") {
+            runWindowMenuAction { windowHistory.undo($0) }
+        }.disabled(!viewModel.isEnabled || windowHistory.last == nil)
+        Button("Recent Activity…") { showRecentActivity() }
         Divider()
         let wasEnabled = viewModel.isEnabled
         Button(wasEnabled ? "Pause \(airlockAppName)" : "Resume \(airlockAppName)") {
@@ -100,7 +110,7 @@ private func workspaceMenuItem(_ workspace: WorkspaceViewModel, _ token: RunSess
         },
     )
     return Toggle(isOn: isFocused) {
-        Text(workspace.name + workspace.suffix).font(.system(.body, design: .monospaced))
+        HStack { workspaceLabel(workspace.name); Text(workspace.suffix) }.font(.system(.body, design: .monospaced))
     }
     .keyboardShortcut(shortcut)
 }

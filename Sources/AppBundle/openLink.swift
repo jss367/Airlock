@@ -117,7 +117,7 @@ func pickLinkBrowser(configured: LinkBrowser?, installed: [LinkBrowser]) -> Link
 }
 
 @MainActor
-private func resolveLinkBrowser() -> LinkBrowser? {
+func resolveLinkBrowser() -> LinkBrowser? {
     let configured = config.links.browser.flatMap { bundleId in
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId).map { LinkBrowser(bundleId: bundleId, url: $0) }
     }

@@ -46,6 +46,7 @@ struct MoveNodeToMonitorCommand: Command {
         if currentMonitor.rect.topLeftCorner == targetMonitor.rect.topLeftCorner {
             return !args.failIfNoop
         }
+        WindowPlacement.note(nativeRect, for: window)
         let fullscreenFrame = window.isFullscreen
             ? (window.noOuterGapsInFullscreen ? targetMonitor.visibleRect : targetMonitor.visibleRectPaddedByOuterGaps)
             : nil

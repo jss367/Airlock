@@ -85,10 +85,25 @@ struct MenuBarLabel: View {
         }
     }
 
-    private func getText(for design: Font.Design) -> some View {
-        Text(viewModel.trayText)
-            .font(.system(.largeTitle, design: design))
-            .foregroundStyle(finalColor)
+    @ViewBuilder private func getText(for design: Font.Design) -> some View {
+        if config.workspaceColors.isEmpty && config.workspaceIcons.isEmpty {
+            Text(viewModel.trayText)
+                .font(.system(.largeTitle, design: design))
+                .foregroundStyle(finalColor)
+        } else {
+            HStack(spacing: 6) {
+                ForEach(viewModel.trayItems, id: \.id) { item in
+                    if item.type == .mode { Text(item.name) } else {
+                        workspaceLabel(item.name).underline(item.isActive).bold(item.wantsAttention)
+                        if item.hasFullscreenWindows { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                    }
+                }
+                ForEach(viewModel.workspaces.filter { $0.wantsAttention && !$0.isVisible }, id: \.name) { item in
+                    Text(attentionMarker)
+                    workspaceLabel(item.name)
+                }
+            }.font(.system(.largeTitle, design: design)).foregroundStyle(finalColor)
+        }
     }
 
     private var squares: some View {
@@ -172,7 +187,11 @@ struct MenuBarLabel: View {
     @ViewBuilder
     fileprivate func itemSubView(for item: TrayItem) -> some View {
         // If workspace name contains emojis we use the plain emoji in text to avoid visibility issues scaling the emoji to fit the squares
-        if item.name.containsEmoji() {
+        if item.type == .workspace, config.workspaceIcons[item.name] != nil || config.workspaceColors[item.name] != nil {
+            workspaceLabel(item.name).font(.system(.largeTitle).bold()).frame(height: itemSize)
+                .foregroundStyle(finalColor)
+                .underline(item.isActive)
+        } else if item.name.containsEmoji() {
             Text(item.name)
                 .font(.system(.largeTitle))
                 .foregroundStyle(finalColor)

@@ -154,7 +154,7 @@ private struct WorkspaceCard: View {
                     .overlay(alignment: .topLeading) { HintBadge(hint: hint, typed: typedHint) }
 
                 HStack(spacing: 6) {
-                    Text(workspace.name)
+                    workspaceLabel(workspace.name)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -271,7 +271,7 @@ private struct WorkspaceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(workspace.name)
+            workspaceLabel(workspace.name)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isSelected ? .primary : .secondary)
                 .padding(.horizontal, 4)

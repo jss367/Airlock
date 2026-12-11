@@ -725,6 +725,20 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(AppSwitcherCommitTrigger.click.isMissedRelease, false)
     }
 
+    func testSpotlightShortcutOnlyInterceptsCommandSpace() throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: true))
+        event.flags = .maskCommand
+        XCTAssertTrue(appSwitcherSpaceShortcut(.keyDown, event))
+        for flags: CGEventFlags in [[], [.maskCommand, .maskShift], [.maskCommand, .maskControl], [.maskCommand, .maskAlternate]] {
+            event.flags = flags
+            XCTAssertFalse(appSwitcherSpaceShortcut(.keyDown, event))
+        }
+        event.flags = .maskCommand
+        XCTAssertFalse(appSwitcherSpaceShortcut(.keyUp, event))
+        event.setIntegerValueField(.keyboardEventKeycode, value: 48)
+        XCTAssertFalse(appSwitcherSpaceShortcut(.keyDown, event))
+    }
+
     func testKeyActions() {
         func action(_ keyCode: UInt16, shift: Bool = false, isRepeat: Bool = false) -> AppSwitcherKeyAction? {
             appSwitcherKeyAction(keyCode: keyCode, hasShift: shift, isRepeat: isRepeat)
@@ -740,7 +754,10 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(action(13), .closeWindow) // w
         assertEquals(action(12), .quitApp) // q
         assertEquals(action(53), .cancel) // Escape
-        assertNil(action(0)) // a
+        assertEquals(action(0), .toggleScope)
+        assertEquals(action(49), .toggleScope)
+        assertEquals(action(36), .bringHere)
+        assertEquals(action(49, isRepeat: true), .ignore)
 
         // A held key repeats arrows but never closes or quits again
         assertEquals(action(124, isRepeat: true), .cycleApp(offset: 1))
@@ -749,7 +766,7 @@ final class AppSwitcherTest: XCTestCase {
     }
 
     func testFooterHintsComeFromTheKeysTheSwitcherHandles() {
-        assertEquals(appSwitcherKeyHints.map(\.title), ["Apps", "Windows", "Close window", "Quit app", "Cancel"])
+        assertEquals(appSwitcherKeyHints.map(\.title), ["Apps", "Windows", "Toggle scope", "Bring here", "Close window", "Quit app", "Cancel"])
         assertEquals(appSwitcherKeyHints.first?.symbols, ["⇥", "←", "→"])
         assertEquals(appSwitcherKeyHints.first?.accessibilityLabel, "Apps: Tab, Left Arrow, Right Arrow")
 

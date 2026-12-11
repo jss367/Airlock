@@ -90,6 +90,10 @@ extension CmdArgs {
                 command = WorkspaceCommand(args: self as! WorkspaceCmdArgs)
             case .workspaceBackAndForth:
                 command = WorkspaceBackAndForthCommand(args: self as! WorkspaceBackAndForthCmdArgs)
+            case .sendBack:
+                command = SendBackCommand(args: self as! SendBackCmdArgs)
+            case .undoWindowAction:
+                command = UndoWindowActionCommand(args: self as! UndoWindowActionCmdArgs)
             case .workspaceOverview:
                 command = WorkspaceOverviewCommand(args: self as! WorkspaceOverviewCmdArgs)
         }

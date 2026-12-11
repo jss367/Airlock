@@ -13,6 +13,7 @@ struct WindowFrameCommand: Command {
         }
         guard let rect = try await window.getAxRect() else { return io.err("Cannot read the window frame") }
         guard window.isBound else { return io.err("Window \(window.windowId) was closed while positioning it") }
+        WindowPlacement.note(rect, for: window)
         let monitor = config.enableWindowManagement
             ? target.workspace.workspaceMonitor
             : rect.center.monitorApproximation

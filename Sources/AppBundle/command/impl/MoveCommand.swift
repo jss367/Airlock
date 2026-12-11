@@ -178,6 +178,7 @@ private func moveFloatingWindowByDirection(_ window: Window, _ direction: Cardin
     guard window.parent is Workspace || window.parent is TilingContainer else { return false }
     guard let rect = try await window.getAxRect() else { return false }
     guard window.isBound else { return false }
+    WindowPlacement.note(rect, for: window)
     if floatBeforeMoving, let workspace = window.nodeWorkspace {
         window.bindAsFloatingWindow(to: workspace)
         window.lastFloatingSize = rect.size

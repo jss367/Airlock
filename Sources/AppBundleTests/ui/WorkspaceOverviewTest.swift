@@ -150,7 +150,7 @@ final class WorkspaceOverviewTest: XCTestCase {
         assertNil(workspaceOverviewKeyAction(keyCode: 0, hasShift: false)) // a with Command held
         assertEquals(workspaceOverviewKeyAction(keyCode: 0, hasShift: false, typed: "a"), .typeHint("a"))
         assertEquals(workspaceOverviewKeyAction(keyCode: 0, hasShift: true, typed: "A"), .typeHint("a"))
-        assertNil(workspaceOverviewKeyAction(keyCode: 16, hasShift: false, typed: "y")) // not a hint letter
+        assertEquals(workspaceOverviewKeyAction(keyCode: 16, hasShift: false, typed: "y"), .typeHint("y"))
         assertEquals(workspaceOverviewKeyAction(keyCode: 36, hasShift: false, typed: "\r"), .activate)
     }
 
@@ -180,14 +180,14 @@ final class WorkspaceOverviewTest: XCTestCase {
     func testTypingAHintOpensItsTarget() {
         let state = WorkspaceOverviewState(workspaces: [
             workspace("1", windows: Array(10 ..< 20), isFocused: true),
-            workspace("2", windows: [20, 21, 22]),
+            workspace("2", windows: [20, 21, 22, 23, 24]),
         ])
         // Workspaces come first
-        assertEquals(state.hints[.workspace("1")], "a")
-        assertEquals(state.hints[.workspace("2")], "d")
-        assertEquals(state.typeHint("D"), .workspace("2"))
+        assertEquals(state.hints[.workspace("1")], "1")
+        assertEquals(state.hints[.workspace("2")], "2")
+        assertEquals(state.typeHint("2"), .workspace("2"))
 
-        // 15 targets, so s is a prefix
+        // 15 windows, so s is a prefix
         let target = state.hints.first { $0.value == "sa" }?.key
         assertNil(state.typeHint("s"))
         assertEquals(state.typedHint, "s")

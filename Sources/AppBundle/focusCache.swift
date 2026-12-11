@@ -43,17 +43,25 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             var restoreTarget: Window? = nil
             // Ask once per blocked change, so a Return press can't also pull a later, unrelated steal
             let launchedByUser = consumeLaunchKeyPress()
+            let bundleId = nativeFocused?.app.rawAppBundleId
+            let rule = bundleId.flatMap { config.appBehavior[$0] }
+            let home = bundleId.flatMap { config.appWorkspaces[$0] }
+            // A global Return press doesn't identify the app the user meant to launch.
+            // Only explicit Airlock actions may visit a workspace or open a window or folder.
+            let canPull = launchedByUser && home == nil && (rule == nil || rule == .bring)
             if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
                 // The app was activated, and macOS picked its window on another workspace. Give the
                 // activation the app's window on this workspace instead
                 _ = sameAppWindow.focusWindow()
                 sameAppWindow.nativeFocus()
                 (restoreAction, restoreTarget) = ("same-app-window", sameAppWindow)
-            } else if let nativeFocused, launchedByUser, nativeFocused.layoutReason == .standard {
+            } else if let nativeFocused, canPull, nativeFocused.layoutReason == .standard {
                 // The user started the app from a launcher, and its window is on another workspace.
                 // Bring the window here, the way summon-app does, instead of pushing focus back
                 let fromWorkspace = nativeFocused.nodeWorkspace
                 if let fromWorkspace, !workspacesWithinReach(of: previous.workspace).contains(fromWorkspace) {
+                    RecentActivity.shared.record(nativeFocused, from: fromWorkspace.name, current: previous.workspace.name, pulled: true)
+                    rememberSummon(nativeFocused)
                     let target: NonLeafTreeNodeObject = nativeFocused.isFloating ? previous.workspace : previous.workspace.rootTilingContainer
                     nativeFocused.bind(to: target, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
                 }
@@ -100,7 +108,12 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
                 ))
             }
             // Blocked, not dropped: the window keeps asking until the user goes to it
-            if let nativeFocused { focusAttention.record(nativeFocused) }
+            if let nativeFocused {
+                focusAttention.record(nativeFocused)
+                if let workspace = nativeFocused.nodeWorkspace {
+                    RecentActivity.shared.record(nativeFocused, from: workspace.name, current: previous.workspace.name, pulled: false)
+                }
+            }
             return false
         }
     }

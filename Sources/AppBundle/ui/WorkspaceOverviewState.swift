@@ -53,6 +53,37 @@ func workspaceOverviewHints(count: Int, alphabet: [Character] = workspaceOvervie
     return Array(hints[used ..< used + count])
 }
 
+/// Allocate before hiding empty workspaces. Changing window counts never shifts a workspace key.
+func overviewTargetHints(workspaces: [OverviewWorkspace], preferences: Config) -> [WorkspaceOverviewTarget: String] {
+    var names = Array(preferences.persistentWorkspaces)
+    for workspace in workspaces where !names.contains(workspace.name) { names.append(workspace.name) }
+    var keys = preferences.workspaceHints
+    var free = hintCharacters.filter { $0 != "x" && !keys.values.contains(String($0)) }
+    var overflow = 0
+    for name in names where keys[name] == nil {
+        if let initial = name.lowercased().first, let index = free.firstIndex(of: initial) {
+            keys[name] = String(free.remove(at: index))
+        } else if !free.isEmpty {
+            keys[name] = String(free.removeFirst())
+        } else {
+            // Terminate base-10 numbers so xw1a can never be a prefix of xw10a.
+            keys[name] = "xw\(overflow)a"
+            overflow += 1
+        }
+    }
+    var result: [WorkspaceOverviewTarget: String] = [:]
+    let listed = workspaces.filter { $0.isFocused || !$0.windows.isEmpty }
+    for workspace in listed { result[.workspace(workspace.name)] = keys[workspace.name] }
+    let windows = listed.flatMap(\.windows)
+    let available = workspaceOverviewHintAlphabet.filter { free.contains($0) }
+    let prefix = available.count < 5 ? "x" : ""
+    let alphabet = prefix.isEmpty ? available : workspaceOverviewHintAlphabet.filter { $0 != "w" }
+    for (window, hint) in zip(windows, workspaceOverviewHints(count: windows.count, alphabet: alphabet)) {
+        result[.window(window.id)] = prefix + hint
+    }
+    return result
+}
+
 // MARK: - Layout
 
 enum WorkspaceOverviewLayout {
@@ -97,12 +128,7 @@ final class WorkspaceOverviewState: ObservableObject {
         self.selectedWorkspaceIndex = listed.firstIndex(where: \.isFocused) ?? 0
         self.thumbnails = thumbnails
         self.gridColumns = max(1, gridColumns)
-        let targets: [WorkspaceOverviewTarget] = listed.map { .workspace($0.name) } +
-            listed.flatMap { $0.windows.map { .window($0.id) } }
-        self.hints = Dictionary(
-            zip(targets, workspaceOverviewHints(count: targets.count)),
-            uniquingKeysWith: { first, _ in first },
-        )
+        self.hints = overviewTargetHints(workspaces: workspaces, preferences: config)
     }
 
     var selectedWorkspace: OverviewWorkspace? { workspaces[safe: selectedWorkspaceIndex] }
@@ -228,7 +254,7 @@ enum WorkspaceOverviewKeyAction: Equatable {
 /// The overview's action for a key press, or nil for keys it doesn't use.
 /// `typed` is the character the key types, or nil when Command, Control, or Option is held
 func workspaceOverviewKeyAction(keyCode: UInt16, hasShift: Bool, typed: String? = nil) -> WorkspaceOverviewKeyAction? {
-    if let typed, typed.count == 1, let letter = typed.lowercased().first, workspaceOverviewHintAlphabet.contains(letter) {
+    if let typed, typed.count == 1, let letter = typed.lowercased().first, hintCharacters.contains(letter) {
         return .typeHint(letter)
     }
     return switch keyCode {

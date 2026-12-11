@@ -237,6 +237,7 @@ private final class WelcomeWindowController: NSWindowController, NSWindowDelegat
 // MARK: - View
 
 struct WelcomeContent: View {
+    @State private var practicing = false
     @ObservedObject var model: WelcomeModel
     /// Every config reload and workspace switch republishes TrayMenuModel, which keeps the basics current
     @ObservedObject var tray: TrayMenuModel
@@ -249,7 +250,8 @@ struct WelcomeContent: View {
                 switch model.step {
                     case .permission: permissionStep
                     case .dockSetting: dockSettingStep
-                    case .basics: basicsStep
+                    case .basics:
+                        if practicing { WorkspacePractice() } else { basicsStep }
                     case nil: EmptyView()
                 }
             }
@@ -392,8 +394,9 @@ struct WelcomeContent: View {
     }
 
     @ViewBuilder private var basicsButtons: some View {
+        Button(practicing ? "Back to Basics" : "Try Workspace Switching") { practicing.toggle() }
         Spacer()
-        Button("Done") { model.advance() }
+        Button("Done") { practicing = false; model.advance() }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
     }
@@ -452,5 +455,89 @@ struct WelcomeContent: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1),
         )
+    }
+}
+
+/// A sandbox for first launch. None of these controls invoke commands or change real windows.
+struct WorkspacePractice: View {
+    enum Step { case start, cycle, blocked, expanded, brought }
+    @State var step = Step.start
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Practice with two workspaces").font(.title3.bold())
+            Text("This example uses the default shortcuts. Your windows stay where they are.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                space("Project", apps: step == .brought ? ["Editor", "Terminal", "Chat"] : ["Editor", "Terminal"], active: true)
+                space("Personal", apps: step == .brought ? ["Music"] : ["Chat", "Music"], active: false)
+            }
+            Text(explanation).frame(minHeight: 42, alignment: .leading)
+            HStack {
+                Button(actionName) { advance() }.buttonStyle(.borderedProminent)
+                if step != .start && step != .brought { Button("Reset") { step = .start } }
+            }
+        }
+    }
+
+    private func space(_ name: String, apps: [String], active: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(name).fontWeight(.semibold)
+                Spacer()
+                if active { Text("Current").font(.caption) }
+                if !active && step == .blocked { Label("Waiting", systemImage: "circle.fill").font(.caption).foregroundStyle(.orange) }
+            }
+            ForEach(apps, id: \.self) { app in
+                HStack {
+                    Image(systemName: app == "Chat" ? "message" : app == "Music" ? "music.note" : app == "Terminal" ? "terminal" : "doc.text")
+                    Text(app)
+                    Spacer()
+                    if app == selectedApp { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                }.opacity(active || step == .expanded ? 1 : 0.55)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12).frame(maxWidth: .infinity, minHeight: 130, maxHeight: 135)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(active ? Color.accentColor : Color.clear, lineWidth: 2))
+    }
+
+    private var selectedApp: String {
+        switch step {
+            case .start: "Editor"
+            case .cycle, .blocked: "Terminal"
+            case .expanded, .brought: "Chat"
+        }
+    }
+
+    private var explanation: String {
+        switch step {
+            case .start: "⌘Tab cycles through apps in Project. Try switching to Terminal."
+            case .cycle: "Terminal has focus. See what happens when Chat asks for attention."
+            case .blocked: "Chat stays on Personal. The dot in the menu bar tells you it asked for focus."
+            case .expanded: "While holding ⌘ in the switcher, press A or Space for all workspaces. Release ⌘ to visit Chat, or press Return to bring it here."
+            case .brought: "Chat is now on Project. Use Send Window Back in the menu bar to put it back on Personal."
+        }
+    }
+
+    private var actionName: String {
+        switch step {
+            case .start: "Try ⌘Tab"
+            case .cycle: "Simulate a Chat request"
+            case .blocked: "Show all apps and select Chat"
+            case .expanded: "Bring Chat here"
+            case .brought: "Send Window Back"
+        }
+    }
+
+    private func advance() {
+        step = switch step {
+            case .start: .cycle
+            case .cycle: .blocked
+            case .blocked: .expanded
+            case .expanded: .brought
+            case .brought: .start
+        }
     }
 }

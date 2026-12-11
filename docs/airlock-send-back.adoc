@@ -1,0 +1,31 @@
+= airlock-send-back(1)
+include::util/man-attributes.adoc[]
+// tag::purpose[]
+:manpurpose: Return the focused window to its original workspace
+// end::purpose[]
+:manname: airlock-send-back
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+airlock send-back [-h|--help]
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}.
+
+Restores the position a window had before it was brought here. Repeated summons keep the original destination. The command fails if the focused window was never summoned in this session.
+// end::body[]
+
+// =========================================================== Options
+include::util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

@@ -269,6 +269,7 @@ on-mode-changed = []
         done
     ' '''
 
+    ctrl-option-w = 'workspace-overview'
     option-tab = 'workspace-back-and-forth'
     option-backtick = 'focus-attention' # Go to the window that was last denied focus
     option-shift-tab = 'move-workspace-to-monitor --wrap-around next'

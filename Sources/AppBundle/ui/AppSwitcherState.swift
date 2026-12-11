@@ -38,6 +38,7 @@ struct AppGroup: Identifiable {
 
 @MainActor
 final class AppSwitcherState: ObservableObject {
+    @Published var scope = AppSwitchingScope.workspace
     @Published var groups: [AppGroup]
     @Published var selectedAppIndex: Int
     @Published var selectedWindowIndex: Int = 0
@@ -85,6 +86,17 @@ final class AppSwitcherState: ObservableObject {
     var showsWorkspaces: Bool {
         guard let first = groups.first?.windows.first?.workspace else { return false }
         return groups.contains { $0.windows.contains { $0.workspace != first } }
+    }
+
+    // Preserve the selected window across scope changes, even when groups reorder by recency.
+    func replaceGroups(_ replacement: [AppGroup]) {
+        guard !replacement.isEmpty else { return }
+        let pid = selectedGroup?.pid
+        let id = selectedGroup?.windows[safe: selectedWindowIndex]?.id
+        markKeyboardSelection()
+        groups = replacement
+        selectedAppIndex = groups.firstIndex { $0.pid == pid } ?? 0
+        selectedWindowIndex = selectedGroup?.windows.firstIndex { $0.id == id } ?? 0
     }
 
     // MARK: Keyboard

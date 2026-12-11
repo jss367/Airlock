@@ -46,7 +46,12 @@ extension [Command] {
         var isSucc = true
         for command in self {
             try admissionCheck()
-            isSucc = try await command.run(env, io) && isSucc
+            let before = WindowPlacement.before(command, env)
+            let succeeded = try await WindowPlacement.$recording.withValue(before) {
+                try await command.run(env, io)
+            }
+            if succeeded, let before { windowHistory.record(before) }
+            isSucc = succeeded && isSucc
             try admissionCheck()
             if command.shouldResetClosedWindowsCache { resetClosedWindowsCache() }
             refreshModel()
