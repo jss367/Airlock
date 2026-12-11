@@ -237,11 +237,20 @@ private final class WorkspaceOverviewPanel: NSPanelHud {
             if !event.isARepeat { Task { @MainActor in dismissWorkspaceOverviewFromShortcut() } }
             return true
         }
-        switch workspaceOverviewKeyAction(keyCode: event.keyCode, hasShift: event.modifierFlags.contains(.shift)) {
+        let typed = event.modifierFlags.isDisjoint(with: [.command, .control, .option]) ? event.charactersIgnoringModifiers : nil
+        switch workspaceOverviewKeyAction(keyCode: event.keyCode, hasShift: event.modifierFlags.contains(.shift), typed: typed) {
             case .move(let direction): state.move(direction)
             case .cycleWindow(let offset): state.cycleWindow(offset: offset)
             case .activate: if let target = state.selectedTarget { activateOverviewTarget(target, from: state) }
-            case .close: Task { @MainActor in dismissMissionControl() }
+            case .typeHint(let letter): if let target = state.typeHint(letter) { activateOverviewTarget(target, from: state) }
+            case .deleteHintLetter: state.deleteHintLetter()
+            case .close:
+                // The first Escape takes back a half-typed hint
+                if state.typedHint.isEmpty {
+                    Task { @MainActor in dismissMissionControl() }
+                } else {
+                    state.clearTypedHint()
+                }
             case nil: break
         }
         // The overview owns the keyboard while open. Keys it doesn't use would only beep

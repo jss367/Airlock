@@ -116,7 +116,7 @@ app-switching-scope = 'workspace'
 The table supports `prevent-focus-stealing` and `app-switching-scope`. A key left out of the table keeps its top-level value.
 *Settings → General* has the same choices under *With more than one monitor*, where *Same as above* leaves the key out.
 
-The workspace overview shows every workspace that has windows, with a thumbnail of each window. Open it from the menu bar, or bind xref:commands.adoc#workspace-overview[workspace-overview] to a key; the same key closes it. The arrow keys move across workspaces and into their windows, and `Return` opens the selection. It is Airlock's own view and is separate from the macOS Mission Control (see <<a-note-on-mission-control>>).
+The workspace overview shows every workspace that has windows, with a thumbnail of each window. Open it from the menu bar, or bind xref:commands.adoc#workspace-overview[workspace-overview] to a key; the same key closes it. The arrow keys move across workspaces and into their windows, and `Return` opens the selection. Each workspace and window also shows a letter hint; type it to jump straight there. It is Airlock's own view and is separate from the macOS Mission Control (see <<a-note-on-mission-control>>).
 
 The menu bar menu lists the workspaces in use; click one to switch to it. Workspaces with no windows are under *Empty Workspaces*. Below them are the *Quick Switcher*, the *Workspace Overview*, and *Settings…* (`cmd-comma` while the menu is open). Menu items show the shortcut your configuration binds to them, if any.
 

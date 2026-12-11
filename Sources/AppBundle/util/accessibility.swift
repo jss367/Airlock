@@ -352,7 +352,8 @@ let kAXAeroSynthetic = "Aero.synthetic"
 
 /// Unpacks a size or position that another app returned for one of its windows. Apps can return anything for an
 /// attribute, so a value of another type reads as missing instead of crashing Airlock. `zero` only tells the type
-/// to read.
+/// to read. `T` is `BitwiseCopyable` because `AXValueGetValue` copies raw bytes into it, which is only safe for a
+/// plain value such as `CGSize` or `CGPoint` that holds no object references.
 func axGeometryValue<T: BitwiseCopyable>(_ raw: AnyObject, _ type: AXValueType, _ zero: T) -> T? {
     guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
     var result = zero

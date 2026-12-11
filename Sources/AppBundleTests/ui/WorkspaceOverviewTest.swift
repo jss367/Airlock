@@ -146,7 +146,65 @@ final class WorkspaceOverviewTest: XCTestCase {
         assertEquals(workspaceOverviewKeyAction(keyCode: 48, hasShift: true), .cycleWindow(offset: -1))
         assertEquals(workspaceOverviewKeyAction(keyCode: 36, hasShift: false), .activate)
         assertEquals(workspaceOverviewKeyAction(keyCode: 53, hasShift: false), .close)
-        assertNil(workspaceOverviewKeyAction(keyCode: 0, hasShift: false)) // a
+        assertEquals(workspaceOverviewKeyAction(keyCode: 51, hasShift: false), .deleteHintLetter)
+        assertNil(workspaceOverviewKeyAction(keyCode: 0, hasShift: false)) // a with Command held
+        assertEquals(workspaceOverviewKeyAction(keyCode: 0, hasShift: false, typed: "a"), .typeHint("a"))
+        assertEquals(workspaceOverviewKeyAction(keyCode: 0, hasShift: true, typed: "A"), .typeHint("a"))
+        assertNil(workspaceOverviewKeyAction(keyCode: 16, hasShift: false, typed: "y")) // not a hint letter
+        assertEquals(workspaceOverviewKeyAction(keyCode: 36, hasShift: false, typed: "\r"), .activate)
+    }
+
+    // MARK: Hints
+
+    func testHintsUseSingleLettersUntilTheyRunOut() {
+        assertEquals(workspaceOverviewHints(count: 0), [])
+        assertEquals(workspaceOverviewHints(count: 3), ["s", "a", "d"])
+        assertEquals(workspaceOverviewHints(count: 14).count, 14)
+        // One more than the alphabet: s becomes a prefix
+        let fifteen = workspaceOverviewHints(count: 15)
+        assertEquals(Array(fifteen.prefix(2)), ["a", "d"])
+        assertEquals(Array(fifteen.suffix(2)), ["ss", "sa"])
+    }
+
+    func testNoHintIsTheStartOfAnother() {
+        for count in [1, 14, 15, 30, 196, 197, 500] {
+            let hints = workspaceOverviewHints(count: count)
+            assertEquals(hints.count, count)
+            assertEquals(Set(hints).count, count)
+            for hint in hints {
+                XCTAssertFalse(hints.contains { $0 != hint && $0.hasPrefix(hint) }, "\(hint) starts another hint")
+            }
+        }
+    }
+
+    func testTypingAHintOpensItsTarget() {
+        let state = WorkspaceOverviewState(workspaces: [
+            workspace("1", windows: Array(10 ..< 20), isFocused: true),
+            workspace("2", windows: [20, 21, 22]),
+        ])
+        // Workspaces come first
+        assertEquals(state.hints[.workspace("1")], "a")
+        assertEquals(state.hints[.workspace("2")], "d")
+        assertEquals(state.typeHint("D"), .workspace("2"))
+
+        // 15 targets, so s is a prefix
+        let target = state.hints.first { $0.value == "sa" }?.key
+        assertNil(state.typeHint("s"))
+        assertEquals(state.typedHint, "s")
+        assertNil(state.typeHint("y")) // leads nowhere, ignored
+        assertEquals(state.typedHint, "s")
+        state.deleteHintLetter()
+        assertEquals(state.typedHint, "")
+        assertNil(state.typeHint("s"))
+        assertEquals(state.typeHint("a"), target)
+        assertEquals(state.typedHint, "")
+    }
+
+    func testMovingTheSelectionDropsAHalfTypedHint() {
+        let state = WorkspaceOverviewState(workspaces: [workspace("1", windows: Array(10 ..< 30), isFocused: true)])
+        assertNil(state.typeHint("s"))
+        state.move(.down)
+        assertEquals(state.typedHint, "")
     }
 
     func testConfiguredShortcutIsReadFromEveryMode() {

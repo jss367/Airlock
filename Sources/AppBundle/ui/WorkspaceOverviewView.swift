@@ -21,11 +21,11 @@ struct WorkspaceOverviewContent: View {
                 workspaceBar
                     .padding(.top, 40)
                 windowGrid
-                Text("←  → workspaces     ↓ or Tab windows     Return open     Esc close")
+                Text("←  → workspaces     ↓ or Tab windows     Return open     type a hint to jump     Esc close")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 16)
-                    .accessibilityLabel("Left and Right select a workspace. Down or Tab moves into its windows. Return opens the selection. Escape closes.")
+                    .accessibilityLabel("Left and Right select a workspace. Down or Tab moves into its windows. Return opens the selection. Typing the letters shown on a workspace or window opens it. Escape closes.")
             }
             // Fade only: scaling the scroll views while they appear leaves their content offset
             .opacity(isVisible ? 1.0 : 0.0)
@@ -48,6 +48,8 @@ struct WorkspaceOverviewContent: View {
                             workspace: workspace,
                             thumbnails: state.thumbnails,
                             isSelected: index == state.selectedWorkspaceIndex && state.selectedWindowIndex == nil,
+                            hint: state.hints[.workspace(workspace.name)],
+                            typedHint: state.typedHint,
                             action: { onActivate(.workspace(workspace.name)) },
                         )
                         .id(workspace.id)
@@ -82,6 +84,8 @@ struct WorkspaceOverviewContent: View {
                             headerId: sectionId(workspace),
                             isSelected: index == state.selectedWorkspaceIndex,
                             selectedWindowIndex: index == state.selectedWorkspaceIndex ? state.selectedWindowIndex : nil,
+                            hints: state.hints,
+                            typedHint: state.typedHint,
                             onActivate: onActivate,
                         )
                     }
@@ -134,6 +138,8 @@ private struct WorkspaceCard: View {
     let workspace: OverviewWorkspace
     let thumbnails: [UInt32: CGImage]
     let isSelected: Bool
+    let hint: String?
+    let typedHint: String
     let action: () -> Void
     @State private var isHovered = false
 
@@ -145,6 +151,7 @@ private struct WorkspaceCard: View {
                         width: WorkspaceOverviewLayout.cardThumbnailSize.width,
                         height: WorkspaceOverviewLayout.cardThumbnailSize.height,
                     )
+                    .overlay(alignment: .topLeading) { HintBadge(hint: hint, typed: typedHint) }
 
                 HStack(spacing: 6) {
                     Text(workspace.name)
@@ -173,6 +180,7 @@ private struct WorkspaceCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(hint.map { "Type \($0.uppercased()) to open" } ?? "")
         .accessibilityAction(.default, action)
     }
 
@@ -257,6 +265,8 @@ private struct WorkspaceSection: View {
     let headerId: String
     let isSelected: Bool
     let selectedWindowIndex: Int?
+    let hints: [WorkspaceOverviewTarget: String]
+    let typedHint: String
     let onActivate: @MainActor (WorkspaceOverviewTarget) -> Void
 
     var body: some View {
@@ -285,6 +295,8 @@ private struct WorkspaceSection: View {
                             thumbnail: thumbnails[window.id],
                             width: tileWidth,
                             isSelected: index == selectedWindowIndex,
+                            hint: hints[.window(window.id)],
+                            typedHint: typedHint,
                             action: { onActivate(.window(window.id)) },
                         )
                         .id(window.id)
@@ -301,6 +313,8 @@ private struct WindowTile: View {
     let thumbnail: CGImage?
     let width: CGFloat
     let isSelected: Bool
+    let hint: String?
+    let typedHint: String
     let action: () -> Void
     @State private var isHovered = false
 
@@ -323,6 +337,7 @@ private struct WindowTile: View {
                     }
                 }
                 .frame(width: contentWidth, height: (contentWidth * 0.625).rounded())
+                .overlay(alignment: .topLeading) { HintBadge(hint: hint, typed: typedHint) }
 
                 HStack(spacing: 6) {
                     AppIcon(icon: window.icon, size: 16)
@@ -345,7 +360,34 @@ private struct WindowTile: View {
         .accessibilityLabel(window.title.isEmpty ? window.appName : "\(window.appName), \(window.title)")
         .accessibilityValue("Workspace \(workspaceName)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(hint.map { "Type \($0.uppercased()) to open" } ?? "")
         .accessibilityAction(.default, action)
+    }
+}
+
+/// The letters that open a workspace or window. Once some are typed, only the hints that still match
+/// stay, with the typed letters faded
+private struct HintBadge: View {
+    let hint: String?
+    let typed: String
+
+    var body: some View {
+        if let hint, hint.hasPrefix(typed) {
+            HStack(spacing: 0) {
+                Text(typed.uppercased()).foregroundStyle(.black.opacity(0.35))
+                Text(hint.dropFirst(typed.count).uppercased()).foregroundStyle(.black)
+            }
+            .font(.system(size: 12, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color(red: 1, green: 0.85, blue: 0.35))
+                    .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1),
+            )
+            .padding(6)
+            .accessibilityHidden(true)
+        }
     }
 }
 
