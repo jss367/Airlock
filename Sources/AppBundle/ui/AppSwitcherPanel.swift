@@ -349,6 +349,13 @@ func appSwitcherKeyAction(keyCode: UInt16, hasShift: Bool, isRepeat: Bool) -> Ap
     return key.action
 }
 
+/// The system shortcut needs interception before Spotlight sees it. Other keys use the panel's local monitor.
+func appSwitcherSpaceShortcut(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    type == .keyDown && event.flags.contains(.maskCommand) &&
+        event.flags.isDisjoint(with: [.maskControl, .maskAlternate, .maskShift]) &&
+        event.getIntegerValueField(.keyboardEventKeycode) == 49
+}
+
 /// One footer entry: an action and every key that performs it
 struct AppSwitcherKeyHint: Equatable {
     let title: String
@@ -512,8 +519,7 @@ private final class AppSwitcherPanel: NSPanelHud {
         // chord while the panel is open. A remains available if a tap cannot be installed.
         if let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                        eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: { _, type, event, _ in
-                                           guard type == .keyDown, event.flags.contains(.maskCommand), event.flags.isDisjoint(with: [.maskControl, .maskAlternate, .maskShift]),
-                                                 event.getIntegerValueField(.keyboardEventKeycode) == 49 else { return Unmanaged.passUnretained(event) }
+                                           guard appSwitcherSpaceShortcut(type, event) else { return Unmanaged.passUnretained(event) }
                                            let handled = MainActor.assumeIsolated {
                                                guard let panel = appSwitcherPanel, panel.isVisible else { return false }
                                                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { panel.toggleScope() }

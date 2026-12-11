@@ -176,7 +176,7 @@ In *Settings → General → App preferences*, choose an app and select its beha
 * `new-window-if-absent` keeps other projects' windows in place and asks the app for a new window when necessary.
 * `follow-project` uses a local window or opens the current coding project's folder in the app. Outside a project it uses the new-window behavior.
 
-These preferences apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. When focus protection intercepts an external launch after Return, Airlock also consults these rules. The one-second launch heuristic described under <<prevent-focus-stealing>> still applies.
+These preferences apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. If an app has an assigned workspace or a preference other than `bring`, pressing Return in another app leaves <<prevent-focus-stealing,focus protection>> in place. Launch the app through Airlock to visit its workspace, open a new window, or open a project folder.
 
 === Workspace templates
 
@@ -190,7 +190,7 @@ Only newly detected windows on the destination workspace are arranged. An app ma
 
 *Recent Activity* keeps up to 30 recent focus requests and automatic moves in memory. Repeated requests from the same window are grouped. Visit the window, bring it here, or dismiss its request. Clearing history leaves pending attention markers intact.
 
-*Send Window Back* restores the first location of a summoned window, even after several summons. *Undo Last Window Action* reverses one supported window command. Both are available in Settings → Shortcuts and as `airlock send-back` and `airlock undo-window-action`. Neither reopens a closed window.
+*Send Window Back* restores the first location of a summoned window, even after several summons. If the original split is gone, the window joins the current layout of its original workspace. *Undo Last Window Action* reverses one supported window command. Undoing `balance-sizes` or `flatten-workspace-tree` restores the workspace’s tiled layout even when a floating window has focus. Find Send Window Back and Undo Last Window Action in Settings → Shortcuts or run `airlock send-back` and `airlock undo-window-action`. Neither reopens a closed window.
 
 Airlock checkpoints changed layouts every 30 seconds while active and saves again on normal exit. It restores windows still open in the same app processes. A crash can lose changes since the most recent checkpoint.
 
@@ -781,7 +781,8 @@ or Enter in the second before the activation, which is how a launcher or a termi
 an app. If you did, Airlock moves the activated window to your workspace and focuses it, keeping
 it floating or tiled as it was. If you didn't, the activation is blocked. Airlock can't see which app
 received the key, so an app that activates itself within a second of any Return press is pulled
-to you as well. One press pulls one window. This also applies in `always` mode.
+to you as well. This applies only to unassigned apps with the default or explicit `bring` behavior.
+One press pulls one window. This also applies in `always` mode.
 
 Focus changes you trigger yourself (a hotkey, a CLI command, or a mouse click) open a short grace
 window during which focus may move anywhere. For clicks, the window opens as soon as you press

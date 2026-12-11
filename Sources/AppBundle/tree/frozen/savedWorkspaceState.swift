@@ -138,14 +138,13 @@ func startWorkspaceCheckpoints() {
 }
 
 @discardableResult
-private func writeWorkspaceState(_ state: SavedWorkspaceState) -> Bool {
+func writeWorkspaceState(_ state: SavedWorkspaceState, to url: URL = savedWorkspaceStateUrl) -> Bool {
     do {
-        let url = savedWorkspaceStateUrl
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(state).write(to: url, options: .atomic)
         return true
     } catch {
-        eprint("Can't save workspaces to \(savedWorkspaceStateUrl.path): \(error)")
+        eprint("Can't save workspaces to \(url.path): \(error)")
         return false
     }
 }
@@ -173,9 +172,9 @@ private struct SavedWorkspaceRestoration {
 
 /// Keep the previous file until the first successful checkpoint, even if startup is interrupted.
 @MainActor
-func loadSavedWorkspaceState() {
+func loadSavedWorkspaceState(from url: URL = savedWorkspaceStateUrl) {
     guard !serverArgs.isReadOnly, config.enableWindowManagement else { return }
-    guard let data = try? Data(contentsOf: savedWorkspaceStateUrl) else { return }
+    guard let data = try? Data(contentsOf: url) else { return }
     guard let state = try? JSONDecoder().decode(SavedWorkspaceState.self, from: data),
           state.version == SavedWorkspaceState.currentVersion
     else { return }
@@ -245,11 +244,12 @@ func finishRestoringSavedWorkspaces() -> Bool {
 
 /// Arranges the workspace's tiling windows as saved. Windows the saved tree doesn't have are appended to the root
 @MainActor
-func restoreTilingTree(_ saved: SavedContainer, in workspace: Workspace) {
+@discardableResult
+func restoreTilingTree(_ saved: SavedContainer, in workspace: Workspace) -> Bool {
     let prevRoot = workspace.rootTilingContainer
     let windows = prevRoot.allLeafWindowsRecursive
     let windowById = Dictionary(windows.map { ($0.windowId, $0) }, uniquingKeysWith: { first, _ in first })
-    guard saved.allWindows.contains(where: { windowById[$0.id]?.app.pid == $0.pid }) else { return }
+    guard saved.allWindows.contains(where: { windowById[$0.id]?.app.pid == $0.pid }) else { return false }
 
     prevRoot.unbindFromParent()
     var placed: Set<UInt32> = []
@@ -258,6 +258,7 @@ func restoreTilingTree(_ saved: SavedContainer, in workspace: Workspace) {
     for window in windows where !placed.contains(window.windowId) {
         window.bind(to: root, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
     }
+    return true
 }
 
 /// Empty containers left by windows that are gone are removed by the normalization that follows

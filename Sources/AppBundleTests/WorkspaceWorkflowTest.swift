@@ -67,10 +67,10 @@ final class WorkspaceWorkflowTest: XCTestCase {
         var preferences = Config()
         preferences.workspaceHints = ["Development": "d"]
         preferences.persistentWorkspaces = ["Development", "Design"]
-        let entries = (0 ..< 50).map { index in
-            OverviewWorkspace(name: index == 0 ? "Development" : "Space\(index)", isFocused: index == 0, windows: [
-                OverviewWindow(id: UInt32(index), appName: "Test", title: "", icon: nil),
-            ])
+        let entries = (0 ..< 50).map { index -> OverviewWorkspace in
+            let name = index == 0 ? "Development" : "Space\(index)"
+            let window = OverviewWindow(id: UInt32(index), appName: "Test", title: "", icon: nil)
+            return OverviewWorkspace(name: name, isFocused: index == 0, windows: [window])
         }
         let hints = overviewTargetHints(workspaces: entries, preferences: preferences)
         XCTAssertEqual(hints[.workspace("Development")], "d")
@@ -116,6 +116,59 @@ final class WorkspaceWorkflowTest: XCTestCase {
         XCTAssertEqual(window.summonOrigin?.workspaceName, start.name)
     }
 
+    func testSendBackPreservesEditsAfterOriginalSplitDisappears() {
+        let start = focus.workspace
+        let root = start.rootTilingContainer
+        let split = TilingContainer.newVTiles(parent: root, adaptiveWeight: 2)
+        let window = TestWindow.new(id: 1, parent: split)
+        let sibling = TestWindow.new(id: 2, parent: split)
+        let other = TestWindow.new(id: 3, parent: root)
+        let io = CmdIo(stdin: .emptyStdin)
+        XCTAssertTrue(summonAppWindow(window, to: Workspace.get(byName: "Other"), io: io))
+
+        sibling.bind(to: root, adaptiveWeight: 4, index: INDEX_BIND_LAST)
+        split.unbindFromParent()
+        root.layout = .accordion
+        XCTAssertTrue(windowHistory.sendBack(window, io))
+        XCTAssertTrue(window.parent === root)
+        XCTAssertTrue(start.rootTilingContainer === root)
+        XCTAssertEqual(root.layout, .accordion)
+        XCTAssertEqual(root.children.filter { $0 !== window }, [other, sibling])
+        XCTAssertEqual(getWeightOrNil(sibling), 4)
+    }
+
+    func testUndoFloatingResizeLeavesTiledWindowsAlone() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let tiled = TestWindow.new(id: 1, parent: root)
+        TestWindow.new(id: 2, parent: root)
+        let initial = Rect(topLeftX: 70, topLeftY: 40, width: 440, height: 300)
+        let floating = TestWindow.new(id: 3, parent: workspace, rect: initial)
+        XCTAssertTrue(floating.focusWindow())
+        try await parseCommand("resize --floating width +50").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        XCTAssertNotEqual(floating._rect, initial)
+        tiled.setWeight(root.orientation, 4)
+        XCTAssertTrue(windowHistory.undo(CmdIo(stdin: .emptyStdin)))
+        XCTAssertEqual(floating._rect, initial)
+        XCTAssertTrue(workspace.rootTilingContainer === root)
+        XCTAssertEqual(getWeightOrNil(tiled), 4)
+    }
+
+    func testRepeatedBalanceKeepsUndoAfterFloatingWindowCloses() async throws {
+        let workspace = focus.workspace
+        let first = TestWindow.new(id: 1, parent: workspace.rootTilingContainer, adaptiveWeight: 3)
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        let floating = TestWindow.new(id: 3, parent: workspace)
+        XCTAssertTrue(floating.focusWindow())
+        for _ in 0 ..< 2 {
+            try await parseCommand("balance-sizes").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        }
+        XCTAssertEqual(getWeightOrNil(first), 1)
+        floating.closeAxWindow()
+        XCTAssertTrue(windowHistory.undo(CmdIo(stdin: .emptyStdin)))
+        XCTAssertEqual(getWeightOrNil(first), 3)
+    }
+
     func testUndoMoveAndLayoutThroughCommands() async throws {
         let start = focus.workspace
         let first = TestWindow.new(id: 11, parent: start.rootTilingContainer)
@@ -155,6 +208,7 @@ final class WorkspaceWorkflowTest: XCTestCase {
             let restoredNested = try XCTUnwrap(windows[1].parent as? TilingContainer, action)
             XCTAssertEqual(getWeightOrNil(restoredNested), 2, action)
             XCTAssertTrue(floating.isFloating, action)
+            XCTAssertTrue(focus.windowOrNil === floating, action)
         }
     }
 
@@ -233,6 +287,47 @@ final class WorkspaceWorkflowTest: XCTestCase {
         XCTAssertEqual(focus.workspace.allLeafWindowsRecursive.map(\.windowId), [302])
     }
 
+    func testCodingProjectKeepsExistingWindowsOnTheirWorkspace() async throws {
+        defer { resetFocusCacheForTests() }
+        config.focusFlash.enabled = false
+        config.quickSwitcher.enabled = false
+        let editor = try XCTUnwrap(TestApp.shared.rawAppBundleId)
+        let browser = try XCTUnwrap(TestApp.other.rawAppBundleId)
+        let terminal = TestApp(pid: 2, bundleId: "com.apple.Terminal")
+        defer {
+            terminal.focusedWindow = nil
+            terminal.windows = []
+        }
+        let apps = [TestApp.shared, terminal, TestApp.other]
+        let start = focus.workspace
+        let oldEditor = TestWindow.new(id: 401, parent: start.rootTilingContainer)
+        TestWindow.new(id: 402, parent: start.rootTilingContainer, app: .other)
+        XCTAssertTrue(oldEditor.focusWindow())
+        oldEditor.nativeFocus()
+        let original = SavedContainer(start.rootTilingContainer)
+        let template = WorkspaceTemplate.coding(editor: editor, browser: browser)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = TemplateLibrary(url: folder.appending(path: "templates.json"))
+        var index = 0
+        try await library.open(template, name: "Project", folder: folder) { slot, url, workspace, _ in
+            let app = try XCTUnwrap(apps.indices.contains(index) ? apps[index] : nil)
+            XCTAssertEqual(slot.bundle, app.rawAppBundleId)
+            XCTAssertEqual(slot.opensFolder, index < 2)
+            XCTAssertEqual(url, folder)
+            let window = TestWindow.new(id: UInt32(410 + index), parent: workspace.rootTilingContainer, app: app)
+            index += 1
+            window.nativeFocus()
+            return window
+        }
+        XCTAssertEqual(SavedContainer(start.rootTilingContainer), original)
+        let root = focus.workspace.rootTilingContainer
+        XCTAssertEqual(root.allLeafWindowsRecursive.map(\.windowId), [410, 411, 412])
+        XCTAssertEqual(root.orientation, .h)
+        XCTAssertEqual(root.children.count, 2)
+        XCTAssertEqual((root.children.last as? TilingContainer)?.orientation, .v)
+        XCTAssertEqual(focus.windowOrNil?.windowId, 410)
+    }
+
     func testCheckpointUsesCachedPosition() throws {
         let window = TestWindow.new(id: 32, parent: focus.workspace)
         let rect = try XCTUnwrap(window.nodeMonitor?.rect)
@@ -241,7 +336,7 @@ final class WorkspaceWorkflowTest: XCTestCase {
         XCTAssertEqual(state.workspaces.first?.floating.first?.position, CGPoint(x: 0.5, y: 0.5))
     }
 
-    func testVisitRuleAndDismissalOfBlockedRequest() throws {
+    func testReturnDoesNotAuthorizeAppPreferencesOnUnrelatedActivation() throws {
         let home = Workspace.get(byName: "Home")
         let current = TestWindow.new(id: 40, parent: focus.workspace.rootTilingContainer)
         let remote = TestWindow.new(id: 41, parent: home.rootTilingContainer, app: .other)
@@ -252,10 +347,24 @@ final class WorkspaceWorkflowTest: XCTestCase {
         RecentActivity.shared.dismiss(entry)
         XCTAssertTrue(focusAttention.pending.isEmpty)
         XCTAssertTrue(RecentActivity.shared.entries.isEmpty)
-        config.appBehavior[try XCTUnwrap(remote.app.rawAppBundleId)] = .visit
+        let id = try XCTUnwrap(remote.app.rawAppBundleId)
+        let workspace = focus.workspace
+        workspace.projectFolder = URL(filePath: "/tmp/sample-project")
+        defer { workspace.projectFolder = nil }
+        for rule in [AppBehavior.visit, .project, .newWindow] {
+            config.appBehavior[id] = rule
+            markLaunchKeyPress()
+            XCTAssertFalse(updateFocusCache(remote))
+            XCTAssertFalse(consumeLaunchKeyPress())
+            XCTAssertTrue(focus.windowOrNil === current)
+            XCTAssertTrue(remote.nodeWorkspace === home)
+        }
+        config.appBehavior[id] = .bring
+        config.appWorkspaces[id] = home.name
         markLaunchKeyPress()
-        XCTAssertTrue(updateFocusCache(remote))
-        XCTAssertTrue(focus.workspace === home)
+        XCTAssertFalse(updateFocusCache(remote))
+        XCTAssertTrue(focus.windowOrNil === current)
+        XCTAssertTrue(remote.nodeWorkspace === home)
         XCTAssertNil(remote.summonOrigin)
     }
 }

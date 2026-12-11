@@ -725,6 +725,20 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(AppSwitcherCommitTrigger.click.isMissedRelease, false)
     }
 
+    func testSpotlightShortcutOnlyInterceptsCommandSpace() throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: true))
+        event.flags = .maskCommand
+        XCTAssertTrue(appSwitcherSpaceShortcut(.keyDown, event))
+        for flags: CGEventFlags in [[], [.maskCommand, .maskShift], [.maskCommand, .maskControl], [.maskCommand, .maskAlternate]] {
+            event.flags = flags
+            XCTAssertFalse(appSwitcherSpaceShortcut(.keyDown, event))
+        }
+        event.flags = .maskCommand
+        XCTAssertFalse(appSwitcherSpaceShortcut(.keyUp, event))
+        event.setIntegerValueField(.keyboardEventKeycode, value: 48)
+        XCTAssertFalse(appSwitcherSpaceShortcut(.keyDown, event))
+    }
+
     func testKeyActions() {
         func action(_ keyCode: UInt16, shift: Bool = false, isRepeat: Bool = false) -> AppSwitcherKeyAction? {
             appSwitcherKeyAction(keyCode: keyCode, hasShift: shift, isRepeat: isRepeat)

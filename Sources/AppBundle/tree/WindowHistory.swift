@@ -49,7 +49,7 @@ final class WindowPlacement {
     static func before(_ command: any Command, _ env: CmdEnv) -> WindowPlacement? {
         switch command.info.kind {
             case .move, .moveNodeToWorkspace, .moveNodeToMonitor, .windowFrame, .resize, .layout, .fullscreen,
-                 .balanceSizes, .flattenWorkspaceTree, .joinWith, .split, .swap:
+                 .joinWith, .split, .swap:
                 guard let window = command.args.resolveTargetOrReportError(env, CmdIo(stdin: .emptyStdin))?.windowOrNil else { return nil }
                 return WindowPlacement(window)
             default: return nil
@@ -65,10 +65,14 @@ final class WindowPlacement {
         if managed {
             if floating {
                 window.bindAsFloatingWindow(to: destination)
-                // balance-sizes and flatten-workspace-tree change the tiled windows even when a floating window is the target
-                if !sendBack { restoreTilingTree(tiling, in: destination) }
-            } else if sendBack, let parent, parent.nodeWorkspace === destination, parent !== window.parent {
-                window.bind(to: parent, adaptiveWeight: weight, index: min(index, parent.children.count))
+            } else if sendBack {
+                // The source layout may have changed since the summon. Only move this window.
+                if let parent, parent.nodeWorkspace === destination {
+                    let remaining = parent.children.count - (window.parent === parent ? 1 : 0)
+                    window.bind(to: parent, adaptiveWeight: weight, index: min(index, remaining))
+                } else {
+                    window.bind(to: destination.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+                }
             } else {
                 if window.nodeWorkspace !== destination || window.isFloating {
                     window.bind(to: destination.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
@@ -100,14 +104,35 @@ final class WindowPlacement {
 
 @MainActor
 final class WindowHistory {
-    private(set) var last: WindowPlacement?
+    enum Entry {
+        case window(WindowPlacement)
+        case layout(Workspace, SavedContainer)
+    }
+
+    private(set) var last: Entry?
 
     func reset() { last = nil }
-    func record(_ placement: WindowPlacement) { last = placement }
+    func record(_ placement: WindowPlacement) { last = .window(placement) }
+
+    /// Workspace commands affect the tiled tree regardless of which window has focus.
+    func changeLayout(in workspace: Workspace, _ change: (TilingContainer) -> Void) {
+        let root = workspace.rootTilingContainer
+        let before = SavedContainer(root)
+        change(root)
+        if before != SavedContainer(root) { last = .layout(workspace, before) }
+    }
 
     func undo(_ io: CmdIo) -> Bool {
         guard let last else { return io.err("No window action to undo") }
-        guard last.restore(sendBack: false, io: io) else { return false }
+        switch last {
+            case .window(let placement):
+                guard placement.restore(sendBack: false, io: io) else { return false }
+            case .layout(let workspace, let tiling):
+                guard config.enableWindowManagement else { return reportWindowManagementIsOff(io, "Restoring a layout") }
+                guard Workspace.all.contains(where: { $0 === workspace }), restoreTilingTree(tiling, in: workspace)
+                else { return io.err("The original tiled windows are no longer available") }
+                resetClosedWindowsCache()
+        }
         reset()
         return true
     }
@@ -117,7 +142,7 @@ final class WindowHistory {
         guard config.enableWindowManagement else { return reportWindowManagementIsOff(io, "Sending a window back") }
         let before = WindowPlacement(window)
         guard origin.restore(sendBack: true, io: io) else { return false }
-        last = before
+        last = before.map(Entry.window)
         return true
     }
 }

@@ -15,7 +15,7 @@ final class TestApp: AbstractApp {
     @MainActor
     static var all: [TestApp] { [shared, other] }
 
-    private init(pid: Int32, bundleId: String) {
+    init(pid: Int32, bundleId: String) {
         self.pid = pid
         self.rawAppBundleId = bundleId
         self.name = bundleId
