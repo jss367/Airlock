@@ -8,6 +8,8 @@ struct AppGroupWindow: Identifiable {
     let id: UInt32 // windowId
     let windowId: UInt32
     var title: String
+    /// The name of the workspace the window is on
+    let workspace: String
 }
 
 struct AppGroup: Identifiable {
@@ -17,9 +19,18 @@ struct AppGroup: Identifiable {
     let icon: NSImage
     var windows: [AppGroupWindow]
 
+    /// The workspaces the app has windows on, in the order of its windows (most recent first)
+    var workspaces: [String] {
+        var seen: Set<String> = []
+        return windows.map(\.workspace).filter { seen.insert($0).inserted }
+    }
+
     /// What VoiceOver reads for the app's icon
-    var accessibilityLabel: String {
-        "\(name), \(windows.count) \(windows.count == 1 ? "window" : "windows")"
+    func accessibilityLabel(showingWorkspaces: Bool) -> String {
+        let label = "\(name), \(windows.count) \(windows.count == 1 ? "window" : "windows")"
+        guard showingWorkspaces else { return label }
+        let workspaces = workspaces
+        return "\(label), \(workspaces.count == 1 ? "workspace" : "workspaces") \(workspaces.joined(separator: ", "))"
     }
 }
 
@@ -67,6 +78,13 @@ final class AppSwitcherState: ObservableObject {
 
     var selectedGroup: AppGroup? {
         groups[safe: selectedAppIndex]
+    }
+
+    /// Label each app and window with its workspace when the list spans more than one workspace.
+    /// When everything is on the focused workspace, the labels would all say the same thing
+    var showsWorkspaces: Bool {
+        guard let first = groups.first?.windows.first?.workspace else { return false }
+        return groups.contains { $0.windows.contains { $0.workspace != first } }
     }
 
     // MARK: Keyboard
