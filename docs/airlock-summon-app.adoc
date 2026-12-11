@@ -19,6 +19,8 @@ airlock summon-app [-h|--help] [--new-window|--new-window-if-absent] <app-name>
 // tag::body[]
 {manpurpose}
 
+Set app preferences and assigned workspaces in xref:guide.adoc#workspace-preferences[the workspace configuration]. The following defaults apply without overrides.
+
 If the app is running and has a window on the current workspace, focus it.
 If the app is running but its windows are on another workspace, move one to the current workspace.
 If the app is running without a window Airlock manages, activate it. Like a click on its Dock icon, this asks the app to reopen, and most apps open a window if they have none.

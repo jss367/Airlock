@@ -43,17 +43,28 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             var restoreTarget: Window? = nil
             // Ask once per blocked change, so a Return press can't also pull a later, unrelated steal
             let launchedByUser = consumeLaunchKeyPress()
+            let bundleId = nativeFocused?.app.rawAppBundleId
+            let rule = bundleId.flatMap { config.appBehavior[$0] }
+            let home = bundleId.flatMap { config.appWorkspaces[$0] }
+            if let nativeFocused, launchedByUser, nativeFocused.layoutReason == .standard,
+               (rule == .visit && home == nil) || home == nativeFocused.nodeWorkspace?.name && home != nil
+            {
+                focusEvents.lastKnownNativeFocusedWindowId = nativeFocused.windowId
+                return nativeFocused.focusWindow()
+            }
             if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
                 // The app was activated, and macOS picked its window on another workspace. Give the
                 // activation the app's window on this workspace instead
                 _ = sameAppWindow.focusWindow()
                 sameAppWindow.nativeFocus()
                 (restoreAction, restoreTarget) = ("same-app-window", sameAppWindow)
-            } else if let nativeFocused, launchedByUser, nativeFocused.layoutReason == .standard {
+            } else if let nativeFocused, launchedByUser, nativeFocused.layoutReason == .standard, home == nil, rule != .newWindow, rule != .project {
                 // The user started the app from a launcher, and its window is on another workspace.
                 // Bring the window here, the way summon-app does, instead of pushing focus back
                 let fromWorkspace = nativeFocused.nodeWorkspace
                 if let fromWorkspace, !workspacesWithinReach(of: previous.workspace).contains(fromWorkspace) {
+                    RecentActivity.shared.record(nativeFocused, from: fromWorkspace.name, current: previous.workspace.name, pulled: true)
+                    rememberSummon(nativeFocused)
                     let target: NonLeafTreeNodeObject = nativeFocused.isFloating ? previous.workspace : previous.workspace.rootTilingContainer
                     nativeFocused.bind(to: target, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
                 }
@@ -99,8 +110,35 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
                     restoreTargetAppBundleId: restoreTarget?.app.rawAppBundleId,
                 ))
             }
+            if launchedByUser, rule == .newWindow || rule == .project, home == nil, restoreAction != "same-app-window",
+               let nativeFocused, let token: RunSessionGuard = .isServerEnabled, !isUnitTest
+            {
+                let workspace = previous.workspace
+                Task {
+                    await withErrorReporting("Opening a new window", userMessage: "Airlock could not open a new window.") {
+                        try await runLightSession(.appLauncher, token) {
+                            guard focus.workspace === workspace, nativeFocused.isBound else { return }
+                            if rule == .project, let folder = workspace.projectFolder, let path = nativeFocused.app.bundlePath {
+                                _ = try await NSWorkspace.shared.open([folder], withApplicationAt: URL(filePath: path), configuration: .init())
+                                return
+                            }
+                            let io = CmdIo(stdin: .emptyStdin)
+                            if try await !SummonAppCommand.openNewWindow(appName: nativeFocused.app.name ?? "",
+                                                                         pids: [nativeFocused.app.pid], on: workspace, io: io)
+                            {
+                                MessageModel.shared.message = Message(description: "Can't Open Window", body: io.stderr.joined(separator: "\n"))
+                            }
+                        }
+                    }
+                }
+            }
             // Blocked, not dropped: the window keeps asking until the user goes to it
-            if let nativeFocused { focusAttention.record(nativeFocused) }
+            if let nativeFocused {
+                focusAttention.record(nativeFocused)
+                if let workspace = nativeFocused.nodeWorkspace {
+                    RecentActivity.shared.record(nativeFocused, from: workspace.name, current: previous.workspace.name, pulled: false)
+                }
+            }
             return false
         }
     }

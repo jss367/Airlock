@@ -198,6 +198,20 @@ include::airlock-swap.adoc[tags=synopsis]
 include::airlock-swap.adoc[tags=purpose]
 include::airlock-swap.adoc[tags=body]
 
+== send-back
+----
+include::airlock-send-back.adoc[tags=synopsis]
+----
+include::airlock-send-back.adoc[tags=purpose]
+include::airlock-send-back.adoc[tags=body]
+
+== undo-window-action
+----
+include::airlock-undo-window-action.adoc[tags=synopsis]
+----
+include::airlock-undo-window-action.adoc[tags=purpose]
+include::airlock-undo-window-action.adoc[tags=body]
+
 == summon-app
 ----
 include::airlock-summon-app.adoc[tags=synopsis]

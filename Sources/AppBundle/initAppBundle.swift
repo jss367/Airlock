@@ -53,6 +53,7 @@ import Foundation
         }
         _ = try await config.afterStartupCommand.runCmdSeq(.defaultEnv, .emptyStdin)
     }
+    startWorkspaceCheckpoints()
     startOpeningLinks()
 }
 

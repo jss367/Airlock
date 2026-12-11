@@ -35,6 +35,7 @@ struct GeneralSettingsPane: View {
                     }
                 }
             }
+            appPreferences
             multiMonitorSection
             SettingsSection(title: "App") {
                 ForEach(Array(appFeatures.enumerated()), id: \.element.id) { index, feature in
@@ -48,6 +49,55 @@ struct GeneralSettingsPane: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 4)
+        }
+    }
+
+    private var appPreferences: some View {
+        SettingsSection(title: "App preferences") {
+            SettingsRow(title: "When opening an app", summary: "Choose how the launcher and summon shortcuts handle windows on other workspaces.") {
+                Button("Choose App…") {
+                    let panel = NSOpenPanel()
+                    panel.directoryURL = URL(filePath: "/Applications")
+                    panel.allowedContentTypes = [.applicationBundle]
+                    if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier, config.appBehavior[id] == nil {
+                        setSettingsValue(table: "app-behavior", key: id, value: "'bring'")
+                    }
+                }
+            }
+            ForEach(Set(config.appBehavior.keys).union(config.appWorkspaces.keys).sorted(), id: \.self) { id in
+                Divider()
+                let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.deletingPathExtension().lastPathComponent ?? id
+                SettingsRow(title: name, summary: config.appWorkspaces[id].map { "Assigned to workspace \($0)" } ?? id) {
+                    HStack {
+                        Picker(name, selection: Binding(
+                            get: { config.appBehavior[id] ?? .bring },
+                            set: { setSettingsValue(table: "app-behavior", key: id, value: "'\($0.rawValue)'") },
+                        )) {
+                            Text("Bring here").tag(AppBehavior.bring)
+                            Text("Visit window").tag(AppBehavior.visit)
+                            Text("New window if absent").tag(AppBehavior.newWindow)
+                            Text("Follow project").tag(AppBehavior.project)
+                        }.labelsHidden().fixedSize()
+                        Menu {
+                            Button("No assigned workspace") { removeSettingsValue(table: "app-workspaces", key: id) }
+                            Divider()
+                            ForEach(model.workspaces, id: \.name) { workspace in
+                                Button(workspace.name) {
+                                    setSettingsValue(table: "app-workspaces", key: id, value: tomlStringValue(workspace.name))
+                                }
+                            }
+                        } label: {
+                            Image(systemName: config.appWorkspaces[id] == nil ? "pin" : "pin.fill")
+                        }.fixedSize().accessibilityLabel("Assign \(name) to a workspace")
+                        Button {
+                            if config.appBehavior[id] != nil { removeSettingsValue(table: "app-behavior", key: id) }
+                            if config.appWorkspaces[id] != nil { removeSettingsValue(table: "app-workspaces", key: id) }
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }.buttonStyle(.borderless).accessibilityLabel("Remove \(name) preference")
+                    }
+                }
+            }
         }
     }
 

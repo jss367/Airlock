@@ -59,6 +59,11 @@ struct Config: ConvenienceCopyable {
     var persistentWorkspaces: OrderedSet<String> = []
     var sharedWorkspaces: OrderedSet<String> = []
 
+    var workspaceHints: [String: String] = [:]
+    var workspaceIcons: [String: String] = [:]
+    var workspaceColors: [String: String] = [:]
+    var appBehavior: [String: AppBehavior] = [:]
+    var appWorkspaces: [String: String] = [:]
     var keyMapping = KeyMapping()
     var execConfig: ExecConfig = ExecConfig()
     var quickSwitcher: QuickSwitcherSettings = .default

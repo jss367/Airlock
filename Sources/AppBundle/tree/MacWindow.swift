@@ -7,7 +7,7 @@ final class MacWindow: Window {
     @MainActor private var detectionPrepared = false
     @MainActor private var completingDetection = false
     @MainActor private var detectionCallbacks: [WindowDetectedCallback]?
-    private var prevUnhiddenProportionalPositionInsideWorkspaceRect: CGPoint?
+    private(set) var prevUnhiddenProportionalPositionInsideWorkspaceRect: CGPoint?
 
     @MainActor
     private init(_ id: UInt32, _ actor: MacApp, lastFloatingSize: CGSize?, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) {
@@ -43,6 +43,7 @@ final class MacWindow: Window {
             return existing
         }
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
+        window.lastFloatingFrame = rect
         allWindowsMap[windowId] = window
 
         try await window.completePendingDetection(beforeCallbacks: beforeDetectionCallbacks, beforeWindowCallbacks: beforeWindowDetectionCallbacks)
@@ -76,6 +77,11 @@ final class MacWindow: Window {
         // it last was, which can be the corner Airlock hid it in. Neither is marked hidden, so layout won't move it
         if nodeWorkspace?.isVisible == true {
             try await bringBackStrandedFloatingWindow(self)
+        }
+        if config.enableWindowManagement, let id = app.rawAppBundleId, let home = config.appWorkspaces[id],
+           nodeWorkspace?.name != home, layoutReason == .standard, isFloating || parent is TilingContainer
+        {
+            _ = moveWindowToWorkspace(self, Workspace.get(byName: home), CmdIo(stdin: .emptyStdin), focusFollowsWindow: false, failIfNoop: false)
         }
         focusIfSummonedWindow(self)
     }

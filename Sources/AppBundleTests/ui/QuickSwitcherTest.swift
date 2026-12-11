@@ -169,9 +169,13 @@ final class QuickSwitcherTest: XCTestCase {
     // MARK: - Model
 
     @MainActor
-    func testWebSearchIsTheFallbackOutsideTheAppsScope() {
+    func testWebSearchRequiresExplicitPrefixOutsideTheAppsScope() {
         let all = QuickSwitcherModel(scope: .all, items: [Self.app("Notes")], pointerLocation: { .zero })
         all.query = " how to exit vim "
+        XCTAssertTrue(all.rows.isEmpty)
+        all.query = "?"
+        XCTAssertTrue(all.rows.isEmpty)
+        all.query = "? how to exit vim "
         assertEquals(all.rows.map(\.kind), [.webSearch(query: "how to exit vim")])
         all.query = "not"
         assertEquals(all.rows.map(\.title), ["Notes"])
@@ -187,7 +191,7 @@ final class QuickSwitcherTest: XCTestCase {
         let model = QuickSwitcherModel(scope: .all, items: [Self.window(1, nil, app: "Safari"), Self.window(2, nil, app: "Safari")], pointerLocation: { .zero })
         assertEquals(model.rows.map(\.title), ["Safari", "Safari"])
         model.query = "invoice"
-        assertEquals(model.rows.map(\.section), [.web])
+        XCTAssertTrue(model.rows.isEmpty)
 
         model.setTitle("Invoice 42", forWindow: 2)
         assertEquals(model.rows.map(\.id), ["win-2"])

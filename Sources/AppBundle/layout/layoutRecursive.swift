@@ -77,6 +77,7 @@ extension Window {
         try await context.admissionCheck()
         let windowRect = try await getAxRect() // Probably not idempotent
         try await context.admissionCheck()
+        if let windowRect { lastFloatingFrame = windowRect }
         let currentMonitor = windowRect?.center.monitorApproximation
         if let currentMonitor, let windowRect, workspace != currentMonitor.activeWorkspace {
             let windowTopLeftCorner = windowRect.topLeftCorner
@@ -92,6 +93,7 @@ extension Window {
             newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
             newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
 
+            lastFloatingFrame = Rect(topLeftX: newX, topLeftY: newY, width: windowWidth, height: windowHeight)
             setAxFrame(CGPoint(x: newX, y: newY), nil)
         }
         if isFullscreen {

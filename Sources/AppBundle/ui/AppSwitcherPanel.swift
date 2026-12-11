@@ -122,7 +122,8 @@ func showAppSwitcher(direction: AppCycleDirection) {
     }
     let isCmdHeld = isCommandKeyDown()
     appSwitcherTitleCache = appSwitcherTitleCache.filter { Window.get(byId: $0.key) != nil }
-    let groups = buildAppGroups(order: appSwitcherOrder(isCmdHeld: isCmdHeld, hotkeyModifiers: runningHotkeyModifiers))
+    let order = appSwitcherOrder(isCmdHeld: isCmdHeld, hotkeyModifiers: runningHotkeyModifiers)
+    let groups = buildAppGroups(order: order, scope: config.activeAppSwitchingScope)
     guard !groups.isEmpty else { return }
 
     let currentPid = focus.windowOrNil?.app.pid
@@ -150,6 +151,7 @@ func showAppSwitcher(direction: AppCycleDirection) {
         ? appSwitcherThumbnailCache.filter { Window.get(byId: $0.key) != nil }
         : [:]
     let panel = AppSwitcherPanel(groups: groups, selectedAppIndex: startIndex, thumbnails: appSwitcherThumbnailCache)
+    panel.order = order
     appSwitcherPanel = panel
     panel.show()
 
@@ -179,15 +181,15 @@ func cycleAppSwitcher(direction: AppCycleDirection) {
 
 /// Close the app switcher and focus its selection
 @MainActor
-func commitAppSwitcher(_ trigger: AppSwitcherCommitTrigger) {
+func commitAppSwitcher(_ trigger: AppSwitcherCommitTrigger, bringHere: Bool = false) {
     guard appSwitcherPanel != nil else { return }
     logAppSwitcherCommit(trigger)
-    dismissAppSwitcher(commit: true)
+    dismissAppSwitcher(commit: true, bringHere: bringHere)
 }
 
 /// Dismiss the app switcher. If `commit` is true, focus the selected window/app.
 @MainActor
-func dismissAppSwitcher(commit: Bool) {
+func dismissAppSwitcher(commit: Bool, bringHere: Bool = false) {
     guard let panel = appSwitcherPanel else { return }
     let selectedGroup: AppGroup?
     let selectedWindowIndex: Int
@@ -208,7 +210,7 @@ func dismissAppSwitcher(commit: Bool) {
                 try await runLightSession(.appSwitcher, token) {
                     let windowId = group.windows[safe: selectedWindowIndex]?.windowId ?? group.windows.first?.windowId
                     if let windowId, let window = Window.get(byId: windowId) {
-                        _ = window.focusWindow()
+                        if bringHere { bringWindowHere(window) } else { _ = window.focusWindow() }
                     }
                 }
             }
@@ -226,8 +228,8 @@ enum AppSwitcherOrder {
 }
 
 @MainActor
-private func buildAppGroups(order: AppSwitcherOrder) -> [AppGroup] {
-    let windows = appSwitchingWindows(scope: config.activeAppSwitchingScope, focusedWorkspace: focus.workspace)
+private func buildAppGroups(order: AppSwitcherOrder, scope: AppSwitchingScope) -> [AppGroup] {
+    let windows = appSwitchingWindows(scope: scope, focusedWorkspace: focus.workspace)
 
     // Each app's windows are listed most recent first, so committing the switcher
     // lands on the window the user last used rather than the app's first one
@@ -299,6 +301,7 @@ func windowsByFocusRecency(_ windows: [Window]) -> [Window] {
 enum AppSwitcherKeyAction: Equatable {
     case cycleApp(offset: Int)
     case cycleWindow(offset: Int)
+    case toggleScope, bringHere
     case closeWindow
     case quitApp
     case cancel
@@ -329,6 +332,9 @@ let appSwitcherKeys: [AppSwitcherKey] = [
     AppSwitcherKey(keyCode: 125, symbol: "↓", name: "Down Arrow", action: .cycleWindow(offset: 1)),
     AppSwitcherKey(keyCode: 38, symbol: "J", name: "J", action: .cycleWindow(offset: 1)),
     AppSwitcherKey(keyCode: 40, symbol: "K", name: "K", action: .cycleWindow(offset: -1)),
+    AppSwitcherKey(keyCode: 49, symbol: "Space", name: "Space", action: .toggleScope, repeats: false),
+    AppSwitcherKey(keyCode: 0, symbol: "A", name: "A", action: .toggleScope, repeats: false),
+    AppSwitcherKey(keyCode: 36, symbol: "↩", name: "Return", action: .bringHere, repeats: false),
     // Holding the key down must not close one window after another
     AppSwitcherKey(keyCode: 13, symbol: "W", name: "W", action: .closeWindow, repeats: false),
     AppSwitcherKey(keyCode: 12, symbol: "Q", name: "Q", action: .quitApp, repeats: false),
@@ -358,6 +364,8 @@ extension AppSwitcherKeyAction {
         switch self {
             case .cycleApp: "Apps"
             case .cycleWindow: "Windows"
+            case .toggleScope: "Toggle scope"
+            case .bringHere: "Bring here"
             case .closeWindow: "Close window"
             case .quitApp: "Quit app"
             case .cancel: "Cancel"
@@ -422,6 +430,9 @@ func appSwitcherPanelFrame(contentSize: CGSize, visibleFrame: NSRect) -> NSRect 
 @MainActor
 private final class AppSwitcherPanel: NSPanelHud {
     let contentState: AppSwitcherState
+    var order = AppSwitcherOrder.recency
+    private var scope = config.activeAppSwitchingScope
+    private var spaceTap: CFMachPort?
     private var localMonitor: Any?
     private var globalMonitor: Any?
     private lazy var releasePoll = AppSwitcherReleasePoll { [weak self] in self?.commit(.releasePoll) }
@@ -436,15 +447,32 @@ private final class AppSwitcherPanel: NSPanelHud {
         self.contentState = AppSwitcherState(groups: groups, selectedAppIndex: selectedAppIndex, thumbnails: thumbnails, actionQueue: appSwitcherActionQueue)
         super.init()
 
+        contentState.scope = scope
+        resizeToContent()
+        self.level = .floating
+        self.backgroundColor = .clear
+        self.isOpaque = false
+    }
+
+    private func resizeToContent() {
         let visibleFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
         let content = appSwitcherContentView(state: contentState, layout: layout, availableSize: visibleFrame.size)
         let frame = appSwitcherPanelFrame(contentSize: content.frame.size, visibleFrame: visibleFrame)
         self.contentView = content
         self.setFrame(frame, display: true)
+    }
 
-        self.level = .floating
-        self.backgroundColor = .clear
-        self.isOpaque = false
+    private func toggleScope() {
+        let next: AppSwitchingScope = scope == .all ? .workspace : .all
+        let groups = buildAppGroups(order: order, scope: next)
+        guard !groups.isEmpty else { return }
+        scope = next
+        contentState.scope = next
+        detailTasks.forEach { $0.cancel() }
+        detailTasks = []
+        contentState.replaceGroups(groups)
+        resizeToContent()
+        loadWindowDetails(captureThumbnails: CGPreflightScreenCaptureAccess())
     }
 
     func show() {
@@ -480,6 +508,23 @@ private final class AppSwitcherPanel: NSPanelHud {
     }
 
     private func installEventMonitors() {
+        // Spotlight can consume Command-Space before the panel sees it. Intercept only that
+        // chord while the panel is open. A remains available if a tap cannot be installed.
+        if let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                       eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: { _, type, event, _ in
+                                           guard type == .keyDown, event.flags.contains(.maskCommand), event.flags.isDisjoint(with: [.maskControl, .maskAlternate, .maskShift]),
+                                                 event.getIntegerValueField(.keyboardEventKeycode) == 49 else { return Unmanaged.passUnretained(event) }
+                                           let handled = MainActor.assumeIsolated {
+                                               guard let panel = appSwitcherPanel, panel.isVisible else { return false }
+                                               if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { panel.toggleScope() }
+                                               return true
+                                           }
+                                           return handled ? nil : Unmanaged.passUnretained(event)
+                                       }, userInfo: nil)
+        {
+            spaceTap = tap
+            CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self else { return event }
             return self.handleEvent(event) ? nil : event
@@ -492,6 +537,8 @@ private final class AppSwitcherPanel: NSPanelHud {
     }
 
     private func removeEventMonitors() {
+        if let spaceTap { CFMachPortInvalidate(spaceTap) }
+        spaceTap = nil
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         localMonitor = nil
@@ -502,8 +549,8 @@ private final class AppSwitcherPanel: NSPanelHud {
     /// open. A panel may only ever dismiss itself
     private var isCurrent: Bool { appSwitcherPanel === self }
 
-    private func commit(_ trigger: AppSwitcherCommitTrigger) {
-        if isCurrent { commitAppSwitcher(trigger) }
+    private func commit(_ trigger: AppSwitcherCommitTrigger, bringHere: Bool = false) {
+        if isCurrent { commitAppSwitcher(trigger, bringHere: bringHere) }
     }
 
     private func handleEvent(_ event: NSEvent) -> Bool {
@@ -520,7 +567,8 @@ private final class AppSwitcherPanel: NSPanelHud {
     private func handleFlagsChanged(_ event: NSEvent) -> Bool {
         // If Cmd key was released, commit selection
         if !event.modifierFlags.contains(.command) {
-            Task { @MainActor in self.commit(.releaseEvent) }
+            let bring = event.modifierFlags.contains(.option)
+            Task { @MainActor in self.commit(.releaseEvent, bringHere: bring) }
             return true
         }
         return false
@@ -535,6 +583,9 @@ private final class AppSwitcherPanel: NSPanelHud {
         switch action {
             case .cycleApp(let offset): contentState.cycleApp(offset: offset)
             case .cycleWindow(let offset): contentState.cycleWindow(offset: offset)
+            case .toggleScope: toggleScope()
+            case .bringHere:
+                if isCurrent { dismissAppSwitcher(commit: true, bringHere: true) }
             case .closeWindow: closeSelectedWindow()
             case .quitApp: quitSelectedApp()
             case .cancel: Task { @MainActor in if self.isCurrent { dismissAppSwitcher(commit: false) } }

@@ -49,7 +49,7 @@ Airlock keeps app and window switching within the focused workspace. With the de
 
 * `cmd-tab` and `shift-cmd-tab` cycle applications in the current workspace.
 * `cmd-backtick` and `shift-cmd-backtick` cycle windows of the same app in that workspace.
-* `option-space` opens the quick switcher. It searches the windows of every workspace by title and app, most recently used first, along with workspaces and installed apps, and offers a web search when nothing matches.
+* `option-space` opens the quick switcher. It searches the windows of every workspace by title and app, most recently used first, along with workspaces and installed apps, and keeps unmatched text local. Press Option+Return to bring a selected window here. To search Google, start a query with `?` and press Return.
 * `option-1` through `option-9` switch to the corresponding workspace, and `option-shift-1` through `option-shift-9` move the focused window there.
 
 Airlock also blocks attempts by apps on other workspaces to steal focus. A blocked window's workspace is marked in the menu bar, and `option-backtick` takes you to it; see <<prevent-focus-stealing>>. Use an explicit workspace command, the quick switcher, or the workspace overview to move between workspaces.
@@ -116,11 +116,83 @@ app-switching-scope = 'workspace'
 The table supports `prevent-focus-stealing` and `app-switching-scope`. A key left out of the table keeps its top-level value.
 *Settings → General* has the same choices under *With more than one monitor*, where *Same as above* leaves the key out.
 
-The workspace overview shows every workspace that has windows, with a thumbnail of each window. Open it from the menu bar, or bind xref:commands.adoc#workspace-overview[workspace-overview] to a key; the same key closes it. The arrow keys move across workspaces and into their windows, and `Return` opens the selection. Each workspace and window also shows a letter hint; type it to jump straight there. It is Airlock's own view and is separate from the macOS Mission Control (see <<a-note-on-mission-control>>).
+The workspace overview shows every workspace that has windows, with a thumbnail of each window. Use `ctrl-option-w`, open it from the menu bar, or bind xref:commands.adoc#workspace-overview[workspace-overview] to a key; the same key closes it. The arrow keys move across workspaces and into their windows, and `Return` opens the selection. Each workspace and window also shows a hint with letters or digits; type it to jump straight there. It is Airlock's own view and is separate from the macOS Mission Control (see <<a-note-on-mission-control>>).
 
 The menu bar menu lists the workspaces in use; click one to switch to it. Workspaces with no windows are under *Empty Workspaces*. Below them are the *Quick Switcher*, the *Workspace Overview*, and *Settings…* (`cmd-comma` while the menu is open). Menu items show the shortcut your configuration binds to them, if any.
 
 The Settings window has three tabs. *General* has the feature switches. *Shortcuts* lists every key binding and edits them: *Add Shortcut* makes a new one, and pointing at a row shows buttons to change or remove it. The editor records the key you press and offers the common commands by name, so a binding doesn't take knowing the command syntax. Its keyboard view can also assign apps to keys. *Appearance* has the menu bar style, the app switcher size and window previews, and the focus flash outline. Each change is written to your configuration file, except the menu bar style, which is stored in the app's preferences. For app launching and summoning, see xref:commands.adoc#app-launcher[app-launcher] and xref:commands.adoc#summon-app[summon-app].
+
+[#workspace-preferences]
+=== Workspace shortcuts and labels
+
+The overview assigns workspace hints before assigning window hints. To keep a particular key across changes to the workspace list, assign it below. Hints are single letters or digits, case-insensitive. Airlock reserves X for longer hints. Icons are text or emoji. Colors use six hexadecimal digits.
+
+[source,toml]
+----
+[workspaces]
+focus-modifier = "ctrl-option-cmd"
+move-modifier = "ctrl-option-shift"
+move-and-follow-modifier = "cmd-option-shift"
+
+[workspaces.names]
+Development = "d"
+Mail = "m"
+
+[workspace-hints]
+Development = "d"
+Mail = "m"
+
+[workspace-icons]
+Development = "⚙"
+Mail = "✉"
+
+[workspace-colors]
+Development = "#52C6AC"
+Mail = "#E8AD5D"
+----
+
+The names table makes each workspace persistent. For each key, the three modifiers switch to the workspace, move the focused window there, and move the window and follow it. Omit the last modifier to generate just the first two bindings. Explicit bindings take precedence.
+
+While holding Command in the app switcher, press Space or A to switch between local and global scope. The selection stays on the same window if available. Release Command to visit it. Press Return or hold Option while releasing Command to bring the window here. The next switch starts in your configured scope.
+
+=== Choosing where apps open
+
+In *Settings → General → App preferences*, choose an app and select its behavior. Use the pin to assign a destination workspace. To configure the same rules in TOML, quote each bundle identifier. Find identifiers with `airlock list-apps --format '%{app-bundle-id} %{app-name}'`.
+
+[source,toml]
+----
+[app-behavior]
+"com.tinyspeck.slackmacgap" = "bring"
+"com.apple.Terminal" = "new-window-if-absent"
+"com.microsoft.VSCode" = "follow-project"
+"com.apple.mail" = "visit"
+
+[app-workspaces]
+"com.apple.Music" = "Music"
+----
+
+* `bring` prefers a local window and otherwise moves a window here.
+* `visit` goes to an existing window on its own workspace.
+* `new-window-if-absent` keeps other projects' windows in place and asks the app for a new window when necessary.
+* `follow-project` uses a local window or opens the current coding project's folder in the app. Outside a project it uses the new-window behavior.
+
+These preferences apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. When focus protection intercepts an external launch after Return, Airlock also consults these rules. The one-second launch heuristic described under <<prevent-focus-stealing>> still applies.
+
+=== Workspace templates
+
+Choose *Workspace Templates → New Coding Project…* from the menu bar. Select a folder, an editor, and an empty workspace. Airlock suggests the folder name, replacing spaces with hyphens. It opens the folder in your editor and Terminal and puts a browser window alongside them. Set the browser in `[links]`. Airlock remembers the folder for the lifetime of this workspace in this session.
+
+Use *Save Current Workspace…* to capture a reusable layout. Choose its name and *Create Workspace…* to apply it to an empty workspace. Templates store app identifiers, tiling order, weights, orientation, and floating geometry in `templates.json` under Airlock's Application Support folder. Documents, tabs, and project paths stay out of that file.
+
+Only newly detected windows on the destination workspace are arranged. An app may reuse an existing window, lack an English New Window menu item, or take longer than six seconds to open. Airlock reports missing windows and arranges those it found. Switching workspaces or pausing stops further launches.
+
+=== Reviewing and reversing window changes
+
+*Recent Activity* keeps up to 30 recent focus requests and automatic moves in memory. Repeated requests from the same window are grouped. Visit the window, bring it here, or dismiss its request. Clearing history leaves pending attention markers intact.
+
+*Send Window Back* restores the first location of a summoned window, even after several summons. *Undo Last Window Action* reverses one supported window command. Both are available in Settings → Shortcuts and as `airlock send-back` and `airlock undo-window-action`. Neither reopens a closed window.
+
+Airlock checkpoints changed layouts every 30 seconds while active and saves again on normal exit. It restores windows still open in the same app processes. A crash can lose changes since the most recent checkpoint.
 
 === Use shortcuts without automatic window management
 

@@ -211,6 +211,8 @@ func commandSuggestions(modes: [String], workspaces: [String], apps: [String]) -
         CommandSuggestion(title: "Tile the workspace", command: "layout tiles horizontal vertical"),
         CommandSuggestion(title: "Stack the workspace as an accordion", command: "layout accordion horizontal vertical"),
         CommandSuggestion(title: "Make the tiled windows the same size", command: "balance-sizes"),
+        CommandSuggestion(title: "Send a summoned window back", command: "send-back"),
+        CommandSuggestion(title: "Undo the last window action", command: "undo-window-action"),
         CommandSuggestion(title: "Reset the workspace layout", command: "flatten-workspace-tree"),
     ]
     result += sides.map { CommandSuggestion(title: "Move the window to the monitor on the \($0)", command: "move-node-to-monitor --focus-follows-window \($0)") }

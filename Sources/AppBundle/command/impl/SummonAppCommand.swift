@@ -20,17 +20,39 @@ struct SummonAppCommand: Command {
             return true
         }
 
-        // --new-window can start several processes for one bundle id, so look at every matching process
-        let managedPids: Set<pid_t> = installedApp.bundleIdentifier.map { bundleId in
+        return try await Self.activate(installedApp, forceNewIfAbsent: args.newWindowIfAbsent, io: io)
+    }
+
+    @MainActor
+    static func activate(_ installedApp: InstalledAppInfo, forceNewIfAbsent: Bool = false, io: CmdIo) async throws -> Bool {
+        let id = installedApp.bundleIdentifier
+        let rule = id.flatMap { config.appBehavior[$0] }
+        let home = id.flatMap { config.appWorkspaces[$0] }
+        let target = home.map { Workspace.get(byName: $0) } ?? focus.workspace
+        guard checkWorkspaceCanBeFocused(target, io) else { return false }
+        let managedPids: Set<pid_t> = id.map { bundleId in
             Set(MacApp.allAppsMap.values.filter { $0.rawAppBundleId == bundleId }.map(\.pid))
         } ?? []
-        let currentWorkspace = focus.workspace
-        switch summonAppAction(managedPids: managedPids, newWindowIfAbsent: args.newWindowIfAbsent, workspace: currentWorkspace) {
+        let action = summonAppAction(managedPids: managedPids, newWindowIfAbsent: forceNewIfAbsent || rule == .newWindow || rule == .project, workspace: target)
+        if !forceNewIfAbsent, rule == .project, let folder = target.projectFolder,
+           !target.allLeafWindowsRecursive.contains(where: { managedPids.contains($0.app.pid) })
+        {
+            if target !== focus.workspace { _ = target.focusWorkspace() }
+            _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installedApp.url, configuration: .init())
+            return true
+        }
+        switch action {
             case .summon(let window):
-                return summonAppWindow(window, to: currentWorkspace, io: io)
+                if rule == .visit && home == nil {
+                    guard let workspace = window.nodeWorkspace, checkWorkspaceCanBeFocused(workspace, io) else { return false }
+                    return window.focusWindow()
+                }
+                return summonAppWindow(window, to: target, io: io)
             case .openNewWindow:
-                return try await openNewWindow(appName: installedApp.name, pids: managedPids, on: currentWorkspace, io: io)
+                if target !== focus.workspace { _ = target.focusWorkspace() }
+                return try await openNewWindow(appName: installedApp.name, pids: managedPids, on: target, io: io)
             case .open:
+                if target !== focus.workspace { _ = target.focusWorkspace() }
                 openApp(installedApp)
                 return true
         }
@@ -39,7 +61,7 @@ struct SummonAppCommand: Command {
     /// Asks the running app for a new window through its menu bar, so the app's other windows stay on their
     /// workspaces. The window lands on the focused workspace when Airlock detects it.
     @MainActor
-    private func openNewWindow(appName: String, pids: Set<pid_t>, on workspace: Workspace, io: CmdIo) async throws -> Bool {
+    static func openNewWindow(appName: String, pids: Set<pid_t>, on workspace: Workspace, io: CmdIo) async throws -> Bool {
         // The title is English only. Menu items carry no locale-independent action name in Accessibility, and the
         // shortcut differs between apps (Cmd+N in Chrome, Shift+Cmd+N in VS Code), so it can't stand in for the title.
         let apps = pids.sorted().compactMap { MacApp.allAppsMap[$0] }
@@ -68,7 +90,7 @@ struct SummonAppCommand: Command {
 
     /// Launches the app, or activates it if it is running. Like a click on its Dock icon, activating a running app
     /// asks it to reopen, and most apps open a window if they have none
-    private func openApp(_ app: InstalledAppInfo) {
+    @MainActor private static func openApp(_ app: InstalledAppInfo) {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config)
@@ -96,7 +118,7 @@ enum SummonAppAction {
 @MainActor
 func summonAppAction(managedPids: Set<pid_t>, newWindowIfAbsent: Bool, workspace: Workspace) -> SummonAppAction {
     guard !managedPids.isEmpty else { return .open }
-    let appWindows = Workspace.all.flatMap { $0.allLeafWindowsRecursive.filter { managedPids.contains($0.app.pid) } }
+    let appWindows = windowsByFocusRecency(Workspace.all.flatMap { $0.allLeafWindowsRecursive.filter { managedPids.contains($0.app.pid) } })
     let windowOnWorkspace = appWindows.first { $0.nodeWorkspace == workspace }
     if newWindowIfAbsent && windowOnWorkspace == nil { return .openNewWindow }
     if let window = windowOnWorkspace ?? appWindows.first { return .summon(window) }
@@ -113,6 +135,10 @@ func summonAppWindow(_ window: Window, to workspace: Workspace, io: CmdIo) -> Bo
     guard config.enableWindowManagement else {
         return reportWindowManagementIsOff(io, "Summoning an app window to another workspace")
     }
+    guard window.layoutReason == .standard, window.parent is Workspace || window.parent is TilingContainer else {
+        return io.err("Cannot bring a minimized, hidden, or native fullscreen window here")
+    }
+    rememberSummon(window)
     // The session focuses natively after layout moves the window, avoiding a premature workspace pull.
     _ = window.bindAsFloatingWindow(to: workspace)
     _ = window.focusWindow()
@@ -144,4 +170,12 @@ func focusIfSummonedWindow(_ window: Window, now: Date = .now) {
     guard window.nodeWorkspace == request.workspace, focus.workspace == request.workspace else { return }
     _ = window.focusWindow()
     window.nativeFocus()
+}
+
+@MainActor
+func bringWindowHere(_ window: Window) {
+    let io = CmdIo(stdin: .emptyStdin)
+    if !summonAppWindow(window, to: focus.workspace, io: io) {
+        MessageModel.shared.message = Message(description: "Can't Bring Window Here", body: io.stderr.joined(separator: "\n"))
+    }
 }

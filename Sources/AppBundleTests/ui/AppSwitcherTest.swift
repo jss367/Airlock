@@ -740,7 +740,10 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(action(13), .closeWindow) // w
         assertEquals(action(12), .quitApp) // q
         assertEquals(action(53), .cancel) // Escape
-        assertNil(action(0)) // a
+        assertEquals(action(0), .toggleScope)
+        assertEquals(action(49), .toggleScope)
+        assertEquals(action(36), .bringHere)
+        assertEquals(action(49, isRepeat: true), .ignore)
 
         // A held key repeats arrows but never closes or quits again
         assertEquals(action(124, isRepeat: true), .cycleApp(offset: 1))
@@ -749,7 +752,7 @@ final class AppSwitcherTest: XCTestCase {
     }
 
     func testFooterHintsComeFromTheKeysTheSwitcherHandles() {
-        assertEquals(appSwitcherKeyHints.map(\.title), ["Apps", "Windows", "Close window", "Quit app", "Cancel"])
+        assertEquals(appSwitcherKeyHints.map(\.title), ["Apps", "Windows", "Toggle scope", "Bring here", "Close window", "Quit app", "Cancel"])
         assertEquals(appSwitcherKeyHints.first?.symbols, ["⇥", "←", "→"])
         assertEquals(appSwitcherKeyHints.first?.accessibilityLabel, "Apps: Tab, Left Arrow, Right Arrow")
 

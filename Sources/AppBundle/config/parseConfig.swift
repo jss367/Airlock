@@ -101,6 +101,11 @@ private let workspacesShorthandKey = "workspaces"
 // 1. Does it make sense to have different value
 // 2. Prefer commands and commands flags over toml options if possible
 private let configParser: [String: any ParserProtocol<Config>] = [
+    "workspace-hints": Parser(\.workspaceHints, parseWorkspaceHints),
+    "workspace-icons": Parser(\.workspaceIcons, parseWorkspaceStrings),
+    "workspace-colors": Parser(\.workspaceColors, parseWorkspaceColors),
+    "app-behavior": Parser(\.appBehavior, parseAppBehavior),
+    "app-workspaces": Parser(\.appWorkspaces, parseAppWorkspaces),
     "config-version": Parser(\.configVersion, parseConfigVersion),
 
     "after-login-command": Parser(\.afterLoginCommand, parseAfterLoginCommand),
@@ -438,6 +443,9 @@ private func expandWorkspacesShorthand(
         return parseString(raw, backtrace + .key(key)).getOrNil(appendErrorTo: &errors) ?? defaultValue
     }
     let focusModifier = modifier("focus-modifier", default: "option")
+    let followModifier = table["move-and-follow-modifier"].flatMap {
+        parseString($0, backtrace + .key("move-and-follow-modifier")).getOrNil(appendErrorTo: &errors)
+    }
     let moveModifier = modifier("move-modifier", default: "option-shift")
 
     guard let namesRaw = table["names"] else {
@@ -490,6 +498,12 @@ private func expandWorkspacesShorthand(
         if boundKeys.insert(normalized(moveBinding)).inserted {
             bindingTable[moveBinding] = "move-node-to-workspace \(workspaceName)"
         }
+        if let followModifier {
+            let binding = "\(followModifier)-\(key)"
+            if boundKeys.insert(normalized(binding)).inserted {
+                bindingTable[binding] = "move-node-to-workspace --focus-follows-window \(workspaceName)"
+            }
+        }
     }
 
     // Write the bindings back into the raw TOML table so parseModes picks them up
@@ -501,7 +515,7 @@ private func expandWorkspacesShorthand(
     config.persistentWorkspaces = config.persistentWorkspaces.union(workspaceNames)
 
     // Validate no unknown keys in [workspaces]
-    let knownKeys: Set<String> = ["focus-modifier", "move-modifier", "names"]
+    let knownKeys: Set<String> = ["focus-modifier", "move-modifier", "move-and-follow-modifier", "names"]
     for (key, _) in table where !knownKeys.contains(key) {
         errors += [unknownKeyError(backtrace + .key(key))]
     }

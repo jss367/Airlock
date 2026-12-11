@@ -355,11 +355,23 @@ func setConfigValue(table: String?, key: String, value: String) throws {
     try writeConfigEdit(from: file.lines, to: content, url: file.url, separator: file.separator)
 }
 
+/// Bundle identifiers are a single TOML key even though they contain dots. Preserve the
+/// quote style when replacing an existing rule. Verification still uses the raw identifier.
+private func settingsFileKey(_ key: String, table: String?, lines: [String]) throws -> String {
+    guard table == "app-behavior" || table == "app-workspaces" else { return key }
+    guard !key.isEmpty, key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || ".-_".contains($0)) })
+    else { throw ConfigWriterError.unsupportedEdit(key) }
+    guard key.contains(".") else { return key }
+    if lines.contains(where: { $0.contains("'\(key)'") }) { return "'\(key)'" }
+    return "\"\(key)\""
+}
+
 /// Pure line-manipulation logic for `setConfigValue`, separated from file I/O for testability.
 /// Replaces the existing entry (keeping its indentation and trailing comment) or adds a new one.
 /// `table` and `key` are bare keys; `table` may be dotted.
 func setTomlValueInLines(_ lines: [String], table: String?, key: String, value: String) throws -> [String] {
-    let content = try setTomlValueInLinesUnverified(lines, table: table, key: key, value: value)
+    let fileKey = try settingsFileKey(key, table: table, lines: lines)
+    let content = try setTomlValueInLinesUnverified(lines, table: table, key: fileKey, value: value)
     let path = (table?.split(separator: ".").map(String.init) ?? []) + [key]
     guard let parsedValue = (try? TOMLTable(string: "value = \(value)"))?["value"].map(TomlData.init) else {
         throw ConfigWriterError.unsupportedEdit(path.joined(separator: "."))
@@ -383,6 +395,7 @@ func removeTomlValueInLines(_ lines: [String], table: String?, key: String) thro
     let path = (table?.split(separator: ".").map(String.init) ?? []) + [key]
     let topLevel = 0 ..< tomlSectionEnd(lines, sectionStart: -1)
     let section: Range<Int>
+    let key = try settingsFileKey(key, table: table, lines: lines)
     let entryKey: String
     // A table defined only by dotted keys stops existing when its last key goes
     var dottedTable: [String]? = nil

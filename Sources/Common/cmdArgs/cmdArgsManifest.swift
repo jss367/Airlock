@@ -45,6 +45,8 @@ public enum CmdKind: String, CaseIterable, Equatable, Sendable {
     case windowFrame = "window-frame"
     case workspace
     case workspaceBackAndForth = "workspace-back-and-forth"
+    case sendBack = "send-back"
+    case undoWindowAction = "undo-window-action"
     case workspaceOverview = "workspace-overview"
 }
 
@@ -142,6 +144,10 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
                 result[kind.rawValue] = SubCommandParser(parseWorkspaceCmdArgs)
             case .workspaceBackAndForth:
                 result[kind.rawValue] = SubCommandParser(WorkspaceBackAndForthCmdArgs.init)
+            case .sendBack:
+                result[kind.rawValue] = SubCommandParser(SendBackCmdArgs.init)
+            case .undoWindowAction:
+                result[kind.rawValue] = SubCommandParser(UndoWindowActionCmdArgs.init)
             case .workspaceOverview:
                 result[kind.rawValue] = SubCommandParser(WorkspaceOverviewCmdArgs.init)
                 // deprecated
@@ -204,6 +210,8 @@ extension CmdKind {
                  .windowFrame,
                  .workspace,
                  .workspaceBackAndForth,
+                 .sendBack,
+                 .undoWindowAction,
                  .workspaceOverview:
                 true
         }

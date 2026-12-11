@@ -93,11 +93,11 @@ extension SavedContainer {
     }
 }
 
-/// False until startup has read the previous run's file, so quitting before then can't overwrite it with nothing
+/// Do not replace the recovery file until startup has finished rebuilding the window tree.
 @MainActor private var canSaveWorkspaceState = false
 @MainActor private var didSaveWorkspaceState = false
 
-/// Saves at most once per run. Quitting from the menu saves before moving every window to the middle of its
+/// Save a final snapshot at most once per run. Quitting from the menu saves before moving every window to the middle of its
 /// screen, and a later save would record those middle positions instead of the real ones.
 @MainActor
 func saveWorkspaceState(deadline: DispatchTime) {
@@ -106,12 +106,47 @@ func saveWorkspaceState(deadline: DispatchTime) {
     let state = SavedWorkspaceState.capture { window in
         (window as? MacWindow)?.unhiddenProportionalPositionBlocking(deadline: deadline)
     }
+    writeWorkspaceState(state)
+}
+
+@MainActor
+func checkpointPosition(_ window: Window) -> CGPoint? {
+    if let hidden = (window as? MacWindow)?.prevUnhiddenProportionalPositionInsideWorkspaceRect { return hidden }
+    guard let frame = window.lastFloatingFrame, let monitor = window.nodeMonitor?.rect,
+          monitor.width > 0, monitor.height > 0 else { return nil }
+    return CGPoint(x: (frame.minX - monitor.minX) / monitor.width, y: (frame.minY - monitor.minY) / monitor.height)
+}
+
+/// Capture only cached geometry. A stalled app must never block the periodic checkpoint.
+@MainActor
+func startWorkspaceCheckpoints() {
+    guard !isUnitTest, !serverArgs.isReadOnly else { return }
+    canSaveWorkspaceState = true
+    Task {
+        var previous: SavedWorkspaceState?
+        while !didSaveWorkspaceState {
+            if !config.enableWindowManagement {
+                try? FileManager.default.removeItem(at: savedWorkspaceStateUrl)
+                previous = nil
+            } else if canSaveWorkspaceState && sessionCoordinator.isEnabled {
+                let state = SavedWorkspaceState.capture(floatingPosition: checkpointPosition)
+                if state != previous, writeWorkspaceState(state) { previous = state }
+            }
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+        }
+    }
+}
+
+@discardableResult
+private func writeWorkspaceState(_ state: SavedWorkspaceState) -> Bool {
     do {
         let url = savedWorkspaceStateUrl
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(state).write(to: url, options: .atomic)
+        return true
     } catch {
         eprint("Can't save workspaces to \(savedWorkspaceStateUrl.path): \(error)")
+        return false
     }
 }
 
@@ -136,14 +171,11 @@ private struct SavedWorkspaceRestoration {
 
 @MainActor private var savedWorkspaceRestoration: SavedWorkspaceRestoration? = nil
 
-/// Reads the state saved by the previous run and deletes the file, so a stale state is never applied twice
+/// Keep the previous file until the first successful checkpoint, even if startup is interrupted.
 @MainActor
 func loadSavedWorkspaceState() {
-    canSaveWorkspaceState = true
-    guard config.enableWindowManagement else { return }
-    let url = savedWorkspaceStateUrl
-    guard let data = try? Data(contentsOf: url) else { return }
-    try? FileManager.default.removeItem(at: url)
+    guard !serverArgs.isReadOnly, config.enableWindowManagement else { return }
+    guard let data = try? Data(contentsOf: savedWorkspaceStateUrl) else { return }
     guard let state = try? JSONDecoder().decode(SavedWorkspaceState.self, from: data),
           state.version == SavedWorkspaceState.currentVersion
     else { return }
@@ -213,7 +245,7 @@ func finishRestoringSavedWorkspaces() -> Bool {
 
 /// Arranges the workspace's tiling windows as saved. Windows the saved tree doesn't have are appended to the root
 @MainActor
-private func restoreTilingTree(_ saved: SavedContainer, in workspace: Workspace) {
+func restoreTilingTree(_ saved: SavedContainer, in workspace: Workspace) {
     let prevRoot = workspace.rootTilingContainer
     let windows = prevRoot.allLeafWindowsRecursive
     let windowById = Dictionary(windows.map { ($0.windowId, $0) }, uniquingKeysWith: { first, _ in first })

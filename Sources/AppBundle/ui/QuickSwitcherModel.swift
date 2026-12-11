@@ -3,7 +3,7 @@ import Common
 
 /// What the Quick Switcher panel lists
 enum QuickSwitcherScope: Equatable {
-    /// Windows, workspaces, and installed apps, with a web search when nothing matches
+    /// Windows, workspaces, and installed apps, with explicit web search
     case all
     /// Installed apps only. This is what the `app-launcher` command opens
     case apps
@@ -17,7 +17,7 @@ enum QuickSwitcherScope: Equatable {
 
     var placeholder: String {
         switch self {
-            case .all: "Search windows, workspaces, and apps, or the web"
+            case .all: "Find windows, workspaces, apps, or type ? to search Google"
             case .apps: "Search apps"
         }
     }
@@ -261,6 +261,7 @@ final class QuickSwitcherModel: ObservableObject {
     /// What to say when there are no rows
     var emptyMessage: String {
         let query = query.trimmingCharacters(in: .whitespaces)
+        if scope == .all && query == "?" { return "Type a query after ? to search Google" }
         if !query.isEmpty { return "No matches for “\(query)”" }
         if isLoadingApps { return "Loading apps…" }
         return switch scope {
@@ -300,8 +301,9 @@ final class QuickSwitcherModel: ObservableObject {
         let selectedId = selectionWasMoved ? selectedItem?.id : nil
         var rows = rankSwitcherItems(items, query: query)
         let query = query.trimmingCharacters(in: .whitespaces)
-        if rows.isEmpty && !query.isEmpty && scope == .all {
-            rows = [.webSearch(query: query)]
+        if scope == .all, query.hasPrefix("?") {
+            let search = query.dropFirst().trimmingCharacters(in: .whitespaces)
+            rows = search.isEmpty ? [] : [.webSearch(query: search)]
         }
         self.rows = rows
         let index = selectedId.flatMap { id in rows.firstIndex { $0.id == id } } ?? 0
@@ -407,6 +409,18 @@ func quickSwitcherAppItems(_ apps: [InstalledAppInfo], scope: QuickSwitcherScope
     let workspace = focus.workspace
     return apps.compactMap { app in
         let pids = app.bundleIdentifier.flatMap { pidsByBundleId[$0] } ?? []
+        if let id = app.bundleIdentifier {
+            if let home = config.appWorkspaces[id] { return .installedApp(app, subtitle: "Open on workspace \(home)") }
+            if let rule = config.appBehavior[id] {
+                let subtitle = switch rule {
+                    case .bring: "Bring to this workspace"
+                    case .visit: "Go to the app’s window"
+                    case .project: "Open in this project"
+                    case .newWindow: "Use or open a window here"
+                }
+                return .installedApp(app, subtitle: subtitle)
+            }
+        }
         guard pids.isDisjoint(with: listedPids) else { return nil }
         let subtitle = switch appLauncherAction(runningPids: pids, workspace: workspace) {
             case .focus: "Open on this workspace"

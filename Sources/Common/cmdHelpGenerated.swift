@@ -137,6 +137,9 @@ let reload_config_help_generated = """
 let resize_help_generated = """
     USAGE: resize [-h|--help] [--window-id <window-id>] [--floating] (smart|smart-opposite|width|height) [+|-]<number>
     """
+let send_back_help_generated = """
+    USAGE: send-back [-h|--help]
+    """
 let split_help_generated = """
     USAGE: split [-h|--help] [--window-id <window-id>] (horizontal|vertical|opposite)
     """
@@ -156,6 +159,9 @@ let swap_help_generated = """
     """
 let trigger_binding_help_generated = """
     USAGE: trigger-binding [-h|--help] <binding> --mode <mode-id>
+    """
+let undo_window_action_help_generated = """
+    USAGE: undo-window-action [-h|--help]
     """
 let volume_help_generated = """
     USAGE: volume [-h|--help] (up|down) [--no-gui]
