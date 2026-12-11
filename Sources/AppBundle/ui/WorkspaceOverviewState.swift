@@ -29,9 +29,28 @@ struct OverviewWorkspace: Identifiable {
 }
 
 /// What Return or a click opens
-enum WorkspaceOverviewTarget: Equatable {
+enum WorkspaceOverviewTarget: Hashable {
     case workspace(String)
     case window(UInt32)
+}
+
+// MARK: - Hints
+
+/// The letters hints are made of, most comfortable first (the same set as Vimium's link hints)
+let workspaceOverviewHintAlphabet: [Character] = Array("sadfjklewcmpgh")
+
+/// `count` hints, none the start of another, so typing a whole hint picks it at once.
+/// Single letters run out first, then the earliest letters become prefixes of two-letter hints, and so on
+func workspaceOverviewHints(count: Int, alphabet: [Character] = workspaceOverviewHintAlphabet) -> [String] {
+    guard count > 0, alphabet.count > 1 else { return [] }
+    var hints = [""]
+    var used = 0 // hints[..<used] became prefixes of longer hints
+    while hints.count - used < count || hints.count == 1 {
+        let prefix = hints[used]
+        used += 1
+        hints += alphabet.map { prefix + String($0) }
+    }
+    return Array(hints[used ..< used + count])
 }
 
 // MARK: - Layout
@@ -65,6 +84,10 @@ final class WorkspaceOverviewState: ObservableObject {
     /// The selected window of the selected workspace, or nil while the selection is on the workspace bar
     @Published private(set) var selectedWindowIndex: Int?
     @Published var thumbnails: [UInt32: CGImage]
+    /// The letters typed so far toward a hint
+    @Published private(set) var typedHint = ""
+    /// What to type to open each workspace and window: workspaces first, then windows in list order
+    let hints: [WorkspaceOverviewTarget: String]
     let gridColumns: Int
 
     /// With dozens of persistent workspaces most are empty, so only the focused one is listed without windows
@@ -74,6 +97,12 @@ final class WorkspaceOverviewState: ObservableObject {
         self.selectedWorkspaceIndex = listed.firstIndex(where: \.isFocused) ?? 0
         self.thumbnails = thumbnails
         self.gridColumns = max(1, gridColumns)
+        let targets: [WorkspaceOverviewTarget] = listed.map { .workspace($0.name) } +
+            listed.flatMap { $0.windows.map { .window($0.id) } }
+        self.hints = Dictionary(
+            zip(targets, workspaceOverviewHints(count: targets.count)),
+            uniquingKeysWith: { first, _ in first },
+        )
     }
 
     var selectedWorkspace: OverviewWorkspace? { workspaces[safe: selectedWorkspaceIndex] }
@@ -96,6 +125,7 @@ final class WorkspaceOverviewState: ObservableObject {
     // MARK: Keyboard
 
     func move(_ direction: CardinalDirection) {
+        typedHint = ""
         guard let workspace = selectedWorkspace else { return }
         let count = workspace.windows.count
         guard let index = selectedWindowIndex else {
@@ -123,12 +153,33 @@ final class WorkspaceOverviewState: ObservableObject {
 
     /// Tab and Shift+Tab: step through the selected workspace's windows, entering them from the workspace bar
     func cycleWindow(offset: Int) {
+        typedHint = ""
         guard let count = selectedWorkspace?.windows.count, count > 0 else { return }
         if let index = selectedWindowIndex {
             selectedWindowIndex = (index + offset % count + count) % count
         } else {
             selectedWindowIndex = offset < 0 ? count - 1 : 0
         }
+    }
+
+    /// Add a typed letter. Returns the target once the letters spell out its whole hint.
+    /// A letter that leads to no hint is ignored
+    func typeHint(_ letter: Character) -> WorkspaceOverviewTarget? {
+        let typed = typedHint + String(letter).lowercased()
+        if let target = hints.first(where: { $0.value == typed })?.key {
+            typedHint = ""
+            return target
+        }
+        if hints.values.contains(where: { $0.hasPrefix(typed) }) { typedHint = typed }
+        return nil
+    }
+
+    func deleteHintLetter() {
+        typedHint = String(typedHint.dropLast())
+    }
+
+    func clearTypedHint() {
+        typedHint = ""
     }
 
     // MARK: Titles
@@ -170,11 +221,17 @@ enum WorkspaceOverviewKeyAction: Equatable {
     case cycleWindow(offset: Int)
     case activate
     case close
+    case typeHint(Character)
+    case deleteHintLetter
 }
 
-/// The overview's action for a key press, or nil for keys it doesn't use
-func workspaceOverviewKeyAction(keyCode: UInt16, hasShift: Bool) -> WorkspaceOverviewKeyAction? {
-    switch keyCode {
+/// The overview's action for a key press, or nil for keys it doesn't use.
+/// `typed` is the character the key types, or nil when Command, Control, or Option is held
+func workspaceOverviewKeyAction(keyCode: UInt16, hasShift: Bool, typed: String? = nil) -> WorkspaceOverviewKeyAction? {
+    if let typed, typed.count == 1, let letter = typed.lowercased().first, workspaceOverviewHintAlphabet.contains(letter) {
+        return .typeHint(letter)
+    }
+    return switch keyCode {
         case 123: .move(.left)
         case 124: .move(.right)
         case 125: .move(.down)
@@ -182,6 +239,7 @@ func workspaceOverviewKeyAction(keyCode: UInt16, hasShift: Bool) -> WorkspaceOve
         case 48: .cycleWindow(offset: hasShift ? -1 : 1) // Tab
         case 36, 76: .activate // Return, keypad Enter
         case 53: .close // Escape
+        case 51: .deleteHintLetter // Delete
         default: nil
     }
 }
