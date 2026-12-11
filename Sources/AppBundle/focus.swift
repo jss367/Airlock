@@ -126,13 +126,24 @@ extension Workspace {
 
 @MainActor private var _lastKnownFocus: FrozenFocus = _focus
 
+/// True while a UI resume moves focus off the paused model's stale focus. That move is not a
+/// workspace switch the user just made, so it must not let a window closing on the old workspace
+/// pull focus back there (see `closedWindowShouldMoveFocus`).
+@MainActor var isLeavingStalePausedFocus = false
+
 // Used by workspace-back-and-forth
 @MainActor var _prevFocusedWorkspaceName: String? = nil {
     didSet {
-        prevFocusedWorkspaceDate = .now
+        prevFocusedWorkspaceDate = isLeavingStalePausedFocus ? .distantPast : .now
     }
 }
 @MainActor var prevFocusedWorkspaceDate: Date = .distantPast
+
+/// Whether closing a window on `workspace` moves focus to that workspace: it is focused, or the
+/// user left it under a second ago, so the close likely belongs to that switch.
+@MainActor func closedWindowShouldMoveFocus(_ workspace: Workspace) -> Bool {
+    workspace == focus.workspace || workspace == prevFocusedWorkspace && prevFocusedWorkspaceDate.distance(to: .now) < 1
+}
 @MainActor var prevFocusedWorkspace: Workspace? { _prevFocusedWorkspaceName.map { Workspace.get(byName: $0) } }
 
 // Used by focus-back-and-forth

@@ -78,6 +78,17 @@ struct EnableCommand: Command {
 
 private enum EnableIntentError: Error { case superseded }
 
+/// Focus the window a UI resume selected. Leaving the paused model's stale focus is not a
+/// workspace switch the user just made, so don't let it count as one: the first refresh after
+/// resume garbage-collects windows that closed while paused, and `MacWindow.garbageCollect`
+/// follows a closed window back to a workspace focused under a second ago. That activated the
+/// stale window's app mid-resume, which failed the resume with `focusKeptChanging`.
+@MainActor
+private func adoptResumedWindow(_ window: Window) {
+    isLeavingStalePausedFocus = true
+    _ = window.focusWindow()
+}
+
 /// Pause or resume from Airlock's own UI. Nothing records focus while paused, so the session's
 /// focus sync would treat the window the user worked in meanwhile as a steal, push focus back to
 /// the pre-pause window, and the resumed layout would hide the user's window. Clicks on Airlock's
@@ -114,6 +125,8 @@ func runEnableCommandsWithFocusAdoption(_ commands: [EnableCommand], event: Refr
         try validateIntent()
     }
     markUserInitiatedFocusChange(source: .enable)
+    // The session reports the adopted window's workspace switch in refreshModel, after the body
+    defer { isLeavingStalePausedFocus = false }
     // The paused model is stale. Ordinary sync could refocus it after grace expires during an AX query.
     do {
         try await CommandInvocationIntent.$order.withValue(intent) {
@@ -137,7 +150,7 @@ func runEnableCommandsWithFocusAdoption(_ commands: [EnableCommand], event: Refr
                             guard window.isBound else { throw UiResumeFocusError.selectedWindowUnavailable }
                             try validateIntent()
                             selectedCandidate = candidate
-                            _ = window.focusWindow()
+                            adoptResumedWindow(window)
                         })
                         try await CommandInvocationIntent.$resumeWindowAdmission.withValue(admission) {
                             resolvedWindow = try await candidate.resolveAfterSelection(validateIntent: validateIntent, beforeWindowCallbacks: { window in
@@ -146,7 +159,7 @@ func runEnableCommandsWithFocusAdoption(_ commands: [EnableCommand], event: Refr
                                 resolvingWindow = window
                                 if !adoptedBeforeCallbacks {
                                     selectedCandidate = candidate
-                                    _ = window.focusWindow()
+                                    adoptResumedWindow(window)
                                     adoptedBeforeCallbacks = true
                                 }
                             })
@@ -158,7 +171,7 @@ func runEnableCommandsWithFocusAdoption(_ commands: [EnableCommand], event: Refr
                         selectedCandidate = candidate
                         // A nested detection Enable belongs to this invocation. Its state change
                         // doesn't replace the validated selection; only a newer intent does.
-                        _ = window.focusWindow()
+                        adoptResumedWindow(window)
                     }
                 }
                 try validateIntent()
