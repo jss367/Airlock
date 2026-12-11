@@ -61,6 +61,26 @@ import XCTest
         XCTAssertFalse(TrayMenuModel.shared.isEnabled)
         XCTAssertEqual(callbackCalls, 0)
     }
+    func testWindowsClosedWhilePausedMustNotPullFocusBackAfterResume() async throws {
+        let old = TestWindow.new(id: 181, parent: Workspace.get(byName: "old").rootTilingContainer)
+        let external = TestWindow.new(id: 182, parent: Workspace.get(byName: "external").rootTilingContainer)
+        XCTAssertTrue(old.focusWindow())
+        _ = try await parseCommand("enable off").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        appForTests = nil
+        uiResumeFocus.rememberCandidate { UiResumeFocusCandidate(resolve: { external }) }
+        try await runEnableCommandFromUi(.on)
+        resetFocusCacheForTests()
+        XCTAssertEqual(focus.workspace.name, "external")
+        XCTAssertEqual(prevFocusedWorkspace?.name, "old")
+        // The first refresh after resume garbage-collects windows that closed on "old" while paused.
+        // Following them would activate a stale app and fail the resume's focus check.
+        XCTAssertFalse(closedWindowShouldMoveFocus(Workspace.get(byName: "old")))
+        XCTAssertTrue(closedWindowShouldMoveFocus(Workspace.get(byName: "external")))
+        // A switch the user makes after the resume still counts
+        XCTAssertTrue(old.focusWindow())
+        refreshModel()
+        XCTAssertTrue(closedWindowShouldMoveFocus(Workspace.get(byName: "external")))
+    }
     func testStableCandidateResolvesOnlyOnceAfterSelection() async throws {
         let old = TestWindow.new(id: 171, parent: Workspace.get(byName: "old").rootTilingContainer)
         let external = TestWindow.new(id: 172, parent: Workspace.get(byName: "external").rootTilingContainer)
