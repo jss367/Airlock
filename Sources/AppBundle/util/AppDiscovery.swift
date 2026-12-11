@@ -35,6 +35,23 @@ func discoverInstalledAppInfo() async -> [InstalledAppInfo] {
     scanInstalledApps()
 }
 
+/// Apps that are running from outside the scanned folders, such as Finder in /System/Library/CoreServices, are
+/// found only this way. Named by their bundle's file name, as the folder scan names them.
+@MainActor
+func runningAppInfo() -> [InstalledAppInfo] {
+    NSWorkspace.shared.runningApplications.compactMap { app in
+        guard let url = app.bundleURL, url.pathExtension == "app" else { return nil }
+        return InstalledAppInfo(name: url.deletingPathExtension().lastPathComponent, bundleIdentifier: app.bundleIdentifier, url: url)
+    }
+}
+
+/// Finds an app by name, case ignored. Installed apps come first, so a running copy elsewhere doesn't shadow the
+/// one in /Applications
+func findApp(named name: String, installed: [InstalledAppInfo], running: [InstalledAppInfo]) -> InstalledAppInfo? {
+    let matches = { (app: InstalledAppInfo) in app.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+    return installed.first(where: matches) ?? running.first(where: matches)
+}
+
 /// Sorted by name. Stops early, with a partial list, when the surrounding task is canceled
 private func scanInstalledApps() -> [InstalledAppInfo] {
     let fileManager = FileManager.default

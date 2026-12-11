@@ -11,8 +11,8 @@ struct SummonAppCommand: Command {
         try Task.checkCancellation()
         try validateInheritedEnableIntent()
 
-        guard let installedApp = installedApps.first(where: { $0.name.localizedCaseInsensitiveCompare(appName) == .orderedSame }) else {
-            return io.err("App '\(appName)' not found among installed applications")
+        guard let installedApp = findApp(named: appName, installed: installedApps, running: runningAppInfo()) else {
+            return io.err("App '\(appName)' not found among installed or running applications")
         }
 
         if args.newWindow {
@@ -29,7 +29,7 @@ struct SummonAppCommand: Command {
             case .summon(let window):
                 return summonAppWindow(window, to: currentWorkspace, io: io)
             case .openNewWindow:
-                return try await openNewWindow(appName: appName, pids: managedPids, on: currentWorkspace, io: io)
+                return try await openNewWindow(appName: installedApp.name, pids: managedPids, on: currentWorkspace, io: io)
             case .open:
                 openApp(installedApp)
                 return true
@@ -43,13 +43,17 @@ struct SummonAppCommand: Command {
         // The title is English only. Menu items carry no locale-independent action name in Accessibility, and the
         // shortcut differs between apps (Cmd+N in Chrome, Shift+Cmd+N in VS Code), so it can't stand in for the title.
         let apps = pids.sorted().compactMap { MacApp.allAppsMap[$0] }
+        let titles = newWindowMenuTitles(appName: appName)
         for app in apps {
-            // Set before pressing: the new window can be detected as soon as this task suspends.
-            summonedWindowRequest = SummonedWindowRequest(pid: app.pid, workspace: workspace, deadline: .now + summonedWindowTimeout)
-            if try await app.pressMenuBarItem(titled: "New Window") { return true }
+            for title in titles {
+                // Set before pressing: the new window can be detected as soon as this task suspends.
+                summonedWindowRequest = SummonedWindowRequest(pid: app.pid, workspace: workspace, deadline: .now + summonedWindowTimeout)
+                if try await app.pressMenuBarItem(titled: title) { return true }
+            }
         }
         summonedWindowRequest = nil
-        return io.err("\(appName) has no enabled menu item titled 'New Window' (the title must be in English)")
+        let quoted = titles.map { "'\($0)'" }.joined(separator: " or ")
+        return io.err("\(appName) has no enabled menu item titled \(quoted) (the title must be in English)")
     }
 
     /// Starts another process of the app, even if one is running. Only --new-window asks for this: an app that
@@ -69,6 +73,12 @@ struct SummonAppCommand: Command {
         config.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config)
     }
+}
+
+/// Menu item titles that open a new window, in the order summon-app tries them. Most apps say "New Window";
+/// some name themselves, as Finder's "New Finder Window" does.
+func newWindowMenuTitles(appName: String) -> [String] {
+    ["New Window", "New \(appName) Window"]
 }
 
 enum SummonAppAction {

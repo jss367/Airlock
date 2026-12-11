@@ -64,4 +64,24 @@ final class SummonAppCommandTest: XCTestCase {
                 XCTFail("Expected command, got failure: \(msg)")
         }
     }
+
+    func testFindAppFallsBackToRunningApps() {
+        let finder = InstalledAppInfo(
+            name: "Finder",
+            bundleIdentifier: "com.apple.finder",
+            url: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"),
+        )
+        assertEquals(findApp(named: "finder", installed: [], running: [finder]), finder)
+        assertEquals(findApp(named: "Safari", installed: [], running: [finder]), nil)
+    }
+
+    func testFindAppPrefersInstalledApps() {
+        let installed = InstalledAppInfo(name: "Foo", bundleIdentifier: "foo", url: URL(fileURLWithPath: "/Applications/Foo.app"))
+        let running = InstalledAppInfo(name: "Foo", bundleIdentifier: "foo", url: URL(fileURLWithPath: "/tmp/Foo.app"))
+        assertEquals(findApp(named: "Foo", installed: [installed], running: [running]), installed)
+    }
+
+    func testNewWindowMenuTitles() {
+        assertEquals(newWindowMenuTitles(appName: "Finder"), ["New Window", "New Finder Window"])
+    }
 }
