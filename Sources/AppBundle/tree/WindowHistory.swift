@@ -65,6 +65,8 @@ final class WindowPlacement {
         if managed {
             if floating {
                 window.bindAsFloatingWindow(to: destination)
+                // balance-sizes and flatten-workspace-tree change the tiled windows even when a floating window is the target
+                if !sendBack { restoreTilingTree(tiling, in: destination) }
             } else if sendBack, let parent, parent.nodeWorkspace === destination, parent !== window.parent {
                 window.bind(to: parent, adaptiveWeight: weight, index: min(index, parent.children.count))
             } else {

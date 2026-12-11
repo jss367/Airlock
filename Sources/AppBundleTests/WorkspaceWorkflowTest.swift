@@ -133,6 +133,31 @@ final class WorkspaceWorkflowTest: XCTestCase {
         XCTAssertFalse(windowHistory.undo(CmdIo(stdin: .emptyStdin)))
     }
 
+    func testUndoWorkspaceWideActionsWhileFloatingWindowIsFocused() async throws {
+        let workspace = focus.workspace
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 21, parent: $0, adaptiveWeight: 3)
+            TilingContainer.newVTiles(parent: $0, adaptiveWeight: 2).apply {
+                TestWindow.new(id: 22, parent: $0, adaptiveWeight: 1)
+                TestWindow.new(id: 23, parent: $0, adaptiveWeight: 4)
+            }
+        }
+        let floating = TestWindow.new(id: 24, parent: workspace)
+        XCTAssertTrue(floating.focusWindow())
+        let layout = workspace.rootTilingContainer.layoutDescription
+        for action in ["flatten-workspace-tree", "balance-sizes"] {
+            let result = try await parseCommand(action).cmdOrDie.run(.defaultEnv, .emptyStdin)
+            XCTAssertEqual(result.exitCode, 0, action)
+            XCTAssertTrue(windowHistory.undo(CmdIo(stdin: .emptyStdin)), action)
+            XCTAssertEqual(workspace.rootTilingContainer.layoutDescription, layout, action)
+            let windows = workspace.rootTilingContainer.allLeafWindowsRecursive
+            XCTAssertEqual(windows.map { getWeightOrNil($0) }, [3, 1, 4], action)
+            let restoredNested = try XCTUnwrap(windows[1].parent as? TilingContainer, action)
+            XCTAssertEqual(getWeightOrNil(restoredNested), 2, action)
+            XCTAssertTrue(floating.isFloating, action)
+        }
+    }
+
     func testUndoFloatingFrameAndRefuseStaleWindow() async throws {
         let initial = Rect(topLeftX: 70, topLeftY: 40, width: 440, height: 300)
         let window = TestWindow.new(id: 5, parent: focus.workspace, rect: initial)
