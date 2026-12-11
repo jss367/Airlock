@@ -779,8 +779,34 @@ final class AppSwitcherTest: XCTestCase {
     }
 
     func testAppAccessibilityLabelCountsWindows() {
-        assertEquals(group(pid: 1, windows: [10]).accessibilityLabel, "App 1, 1 window")
-        assertEquals(group(pid: 3, windows: [30, 31]).accessibilityLabel, "App 3, 2 windows")
+        assertEquals(group(pid: 1, windows: [10]).accessibilityLabel(showingWorkspaces: false), "App 1, 1 window")
+        assertEquals(group(pid: 3, windows: [30, 31]).accessibilityLabel(showingWorkspaces: false), "App 3, 2 windows")
+    }
+
+    func testWorkspacesShowOnlyWhenTheListSpansMoreThanOne() {
+        let oneWorkspace = AppSwitcherState(groups: threeApps(), selectedAppIndex: 0, pointerLocation: { .zero })
+        assertTrue(!oneWorkspace.showsWorkspaces)
+
+        let spread = group(pid: 4, windows: [40, 41, 42], workspaces: ["Z", "3", "Z"])
+        let state = AppSwitcherState(groups: threeApps() + [spread], selectedAppIndex: 0, pointerLocation: { .zero })
+        assertTrue(state.showsWorkspaces)
+        assertEquals(spread.workspaces, ["Z", "3"])
+        assertEquals(spread.accessibilityLabel(showingWorkspaces: true), "App 4, 3 windows, workspaces Z, 3")
+        assertEquals(group(pid: 1, windows: [10]).accessibilityLabel(showingWorkspaces: true), "App 1, 1 window, workspace 1")
+    }
+
+    func testWorkspaceLabelsKeepTheSwitcherSize() {
+        _ = NSApplication.shared
+        for size in AppSwitcherSize.allCases {
+            let layout = AppSwitcherLayout(size: size)
+            func fittingSize(_ groups: [AppGroup]) -> CGSize {
+                let state = AppSwitcherState(groups: groups, selectedAppIndex: 0, pointerLocation: { .zero })
+                return NSHostingView(rootView: AppSwitcherContent(state: state, width: 600, layout: layout)).fittingSize
+            }
+            let labeled = [group(pid: 1, windows: [10, 11], workspaces: ["3", "Z"]), group(pid: 2, windows: [20], workspaces: ["Z"])]
+            let unlabeled = [group(pid: 1, windows: [10, 11]), group(pid: 2, windows: [20])]
+            assertEquals(fittingSize(labeled), fittingSize(unlabeled))
+        }
     }
 
     /// Close a window the way the panel does once the close is confirmed
@@ -793,13 +819,15 @@ final class AppSwitcherTest: XCTestCase {
         [group(pid: 1, windows: [10, 11]), group(pid: 2, windows: [20]), group(pid: 3, windows: [30, 31])]
     }
 
-    private func group(pid: Int32, windows: [UInt32]) -> AppGroup {
+    private func group(pid: Int32, windows: [UInt32], workspaces: [String]? = nil) -> AppGroup {
         AppGroup(
             id: pid,
             pid: pid,
             name: "App \(pid)",
             icon: NSImage(),
-            windows: windows.map { AppGroupWindow(id: $0, windowId: $0, title: "Window \($0)") },
+            windows: windows.enumerated().map { index, windowId in
+                AppGroupWindow(id: windowId, windowId: windowId, title: "Window \(windowId)", workspace: workspaces?[index] ?? "1")
+            },
         )
     }
 }

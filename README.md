@@ -15,7 +15,7 @@ When Airlock quits normally, gets SIGTERM or SIGHUP, or updates itself, it saves
 - **Plain-text configuration and scripting.** Configure Airlock with TOML and control it with the `airlock` command-line tool.
 - **No need to disable System Integrity Protection.** Airlock manages windows through macOS Accessibility permissions.
 
-The app switcher size can be changed in Settings → Appearance. App icons wrap into centered rows when they exceed the available width. Cmd+Tab follows the apps from left to right, then continues on the next row; Shift+Cmd+Tab reverses that order. The window preview strip scrolls horizontally. When the panel is taller than the usable screen, scroll vertically to reach all content and the key hints.
+The app switcher size can be changed in Settings → Appearance. App icons wrap into centered rows when they exceed the available width. Cmd+Tab follows the apps from left to right, then continues on the next row; Shift+Cmd+Tab reverses that order. The window preview strip scrolls horizontally. When the apps in the switcher come from more than one workspace, as with `app-switching-scope = 'all'` or `shared-workspaces`, each app icon and window preview shows its workspace name in a corner badge. When the panel is taller than the usable screen, scroll vertically to reach all content and the key hints.
 
 ## Status and installation
 

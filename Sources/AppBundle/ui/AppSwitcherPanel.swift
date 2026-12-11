@@ -248,6 +248,7 @@ private func buildAppGroups(order: AppSwitcherOrder) -> [AppGroup] {
                 id: window.windowId,
                 windowId: window.windowId,
                 title: appSwitcherTitleCache[window.windowId] ?? window.app.name ?? "Window \(window.windowId)",
+                workspace: window.nodeWorkspace?.name ?? "",
             )
         }
         return AppGroup(id: pid, pid: pid, name: name, icon: icon, windows: groupWindows)

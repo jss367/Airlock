@@ -136,6 +136,7 @@ struct AppSwitcherContent: View {
                     AppIconView(
                         group: group,
                         isSelected: index == state.selectedAppIndex,
+                        showsWorkspaces: state.showsWorkspaces,
                         layout: layout,
                     )
                     .background(AppSwitcherIconVisibility(
@@ -148,7 +149,7 @@ struct AppSwitcherContent: View {
                     }
                     .onTapGesture { switchToApp(at: index) }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(group.accessibilityLabel)
+                    .accessibilityLabel(group.accessibilityLabel(showingWorkspaces: state.showsWorkspaces))
                     .accessibilityAddTraits(index == state.selectedAppIndex ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { switchToApp(at: index) }
                 }
@@ -171,6 +172,7 @@ struct AppSwitcherContent: View {
                                     appIcon: group.icon,
                                     thumbnail: state.thumbnails[window.windowId],
                                     isSelected: index == state.selectedWindowIndex,
+                                    showsWorkspace: state.showsWorkspaces,
                                     layout: layout,
                                 )
                                 .id(window.id)
@@ -180,7 +182,7 @@ struct AppSwitcherContent: View {
                                 }
                                 .onTapGesture { switchToWindow(at: index) }
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(window.title)
+                                .accessibilityLabel(state.showsWorkspaces ? "\(window.title), workspace \(window.workspace)" : window.title)
                                 .accessibilityAddTraits(index == state.selectedWindowIndex ? [.isButton, .isSelected] : .isButton)
                                 .accessibilityAction { switchToWindow(at: index) }
                             }
@@ -292,9 +294,27 @@ private struct SelectionBackground: View {
     }
 }
 
+/// A workspace name drawn like a key cap, so it doesn't read as the window count badge
+private struct WorkspaceBadge: View {
+    let text: String
+    let layout: AppSwitcherLayout
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: layout.fontSize(11), weight: .semibold))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 5)
+            .frame(minWidth: layout.fontSize(18), minHeight: layout.fontSize(18))
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary.opacity(0.25), lineWidth: 1))
+    }
+}
+
 private struct AppIconView: View {
     let group: AppGroup
     let isSelected: Bool
+    let showsWorkspaces: Bool
     let layout: AppSwitcherLayout
 
     var body: some View {
@@ -315,6 +335,14 @@ private struct AppIconView: View {
                         .offset(x: 4, y: -4)
                 }
             }
+            // Drawn over the icon's corner, so the row keeps its height whether or not it shows
+            .overlay(alignment: .bottomLeading) {
+                if showsWorkspaces {
+                    WorkspaceBadge(text: group.workspaces.joined(separator: ", "), layout: layout)
+                        .frame(maxWidth: layout.iconSize + 8, alignment: .leading)
+                        .offset(x: -4, y: 4)
+                }
+            }
 
             Text(group.name)
                 .font(.system(size: layout.fontSize(12)))
@@ -332,6 +360,7 @@ private struct WindowTile: View {
     let appIcon: NSImage
     let thumbnail: CGImage?
     let isSelected: Bool
+    let showsWorkspace: Bool
     let layout: AppSwitcherLayout
 
     var body: some View {
@@ -353,6 +382,14 @@ private struct WindowTile: View {
                 }
             }
             .frame(width: layout.thumbnailSize.width, height: layout.thumbnailSize.height)
+            // Drawn over the thumbnail's corner, so the tile keeps its size whether or not it shows
+            .overlay(alignment: .topLeading) {
+                if showsWorkspace {
+                    WorkspaceBadge(text: window.workspace, layout: layout)
+                        .frame(maxWidth: layout.thumbnailSize.width, alignment: .leading)
+                        .padding(layout.length(6))
+                }
+            }
 
             Text(window.title)
                 .font(.system(size: layout.fontSize(13)))
