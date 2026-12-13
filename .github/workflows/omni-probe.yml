@@ -1,0 +1,94 @@
+name: Omni macOS probe
+run-name: Omni probe ${{ inputs.probe }}
+
+# Omni dispatches one command on the original PR or with proposed edits.
+# This run supplies repair evidence only. It never replaces a required build.
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: Identifier used by Omni to find the run
+        type: string
+        required: true
+      os:
+        description: Omni's macOS label, mapped to the same image as build.yml
+        type: choice
+        options: [macos-latest]
+        required: true
+      head:
+        description: Pull request head commit
+        type: string
+        required: true
+      base:
+        description: Base commit to merge into the head
+        type: string
+        required: true
+      patch:
+        description: Base64-encoded git diff --binary, empty for the original code
+        type: string
+        required: false
+        default: ''
+      command:
+        description: Bash command to run from the repository root
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.os == 'macos-latest'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - name: Validate commit IDs
+        shell: bash
+        env:
+          PR_HEAD: ${{ inputs.head }}
+          BASE: ${{ inputs.base }}
+        run: |
+          [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ ]]
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reconstruct the pull request
+        shell: bash
+        env:
+          PR_HEAD: ${{ inputs.head }}
+          BASE: ${{ inputs.base }}
+          PATCH: ${{ inputs.patch }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$PR_HEAD"
+          git config user.name "Omni probe"
+          git config user.email "omni-probe@users.noreply.github.com"
+          git merge --quiet --no-ff --no-edit "$BASE"
+          if [[ -n "$PATCH" ]]; then
+            printf '%s' "$PATCH" | /usr/bin/base64 -d > "$RUNNER_TEMP/edits.patch"
+            git apply --index --binary "$RUNNER_TEMP/edits.patch"
+            # run-tests.sh requires a clean checkout.
+            git commit --quiet --no-verify -m "Test proposed edits"
+          fi
+
+      - run: ./.github/gh-actions-runner-xcode-select.sh
+      - run: brew install bash fish xcbeautify swiftly
+      - run: swiftly init --skip-install --assume-yes --verbose && swiftly install
+
+      # A failed command is a valid measurement. Only a complete pair of
+      # markers counts, so setup failures and timeouts cannot prove a fix.
+      - name: Run the command
+        shell: bash
+        timeout-minutes: 30
+        env:
+          PROBE_COMMAND: ${{ inputs.command }}
+        run: |
+          echo "omni-probe-begin"
+          set +e
+          bash -o pipefail -c "$PROBE_COMMAND" </dev/null 2>&1 | LC_ALL=C sed 's/^/| /'
+          code=${PIPESTATUS[0]}
+          printf '\nomni-probe-exit=%s\n' "$code"
