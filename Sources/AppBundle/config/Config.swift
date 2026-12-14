@@ -53,6 +53,7 @@ struct Config: ConvenienceCopyable {
     var enableWindowManagement: Bool = true
     var tileNewWindows: Bool = true
     var preventFocusStealing: PreventFocusStealingMode = .crossWorkspace
+    var raycastAppLaunches: Bool = false
     var appSwitchingScope: AppSwitchingScope = .workspace
     var accordionPadding: Int = 30
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true

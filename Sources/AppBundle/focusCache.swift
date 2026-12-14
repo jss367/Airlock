@@ -23,12 +23,16 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
 /// stored state: an optimistic refresh can be cancelled between here and the report, and a stored
 /// marker would survive the cancellation to mislabel whatever the next session reports.
 @MainActor func updateFocusCache(_ nativeFocused: Window?) -> Bool {
+    // Record this even when the change below gets blocked or a Raycast launch redirects it. macOS did
+    // make the window key, and a stale value lets MacApp.nativeFocus take its activate-only shortcut,
+    // which leaves a same-app stealer key
+    if !(nativeFocused?.parent is MacosPopupWindowsContainer) {
+        (nativeFocused?.app as? MacApp)?.lastNativeFocusedWindowId = nativeFocused?.windowId
+    }
+    if let handled = raycastAppLaunches.handleFocus(nativeFocused) { return handled }
     if nativeFocused?.parent is MacosPopupWindowsContainer {
         return false
     }
-    // Record this even when the change below gets blocked. macOS did make the window key, and a stale
-    // value lets MacApp.nativeFocus take its activate-only shortcut, which leaves a same-app stealer key
-    (nativeFocused?.app as? MacApp)?.lastNativeFocusedWindowId = nativeFocused?.windowId
     var syncedFromMacOs = false
     if nativeFocused?.windowId != focusEvents.lastKnownNativeFocusedWindowId {
         if shouldAllowFocusChange(to: nativeFocused) {

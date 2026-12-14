@@ -794,6 +794,29 @@ workspace's window moves focus there.
 prevent-focus-stealing = 'cross-workspace'
 ----
 
+[#raycast-app-launches]
+=== Raycast apps on the current workspace
+
+Set `raycast-app-launches = true`, or turn on *Open Raycast apps on this workspace* in
+Settings → General, to keep your normal Raycast app search on the workspace you are using.
+Press Return in Raycast to focus an app's window here. If it has no window here, browsers
+open a new window and other apps bring an existing window here, including from a shared
+workspace. Browsers are identified by their registered HTTP or HTTPS URL schemes.
+
+This feature is independent of `prevent-focus-stealing`, so it also works when focus
+protection is off with multiple monitors. It does nothing while Airlock is paused, quit,
+or window management is off. It is off by default.
+
+An explicit `bring`, `new-window`, or `visit` app preference overrides the browser default.
+Assigned workspaces and `project` preferences keep their existing handling; use Airlock's
+launcher or `summon-app` to invoke those preferences. Opening a new window uses the app's
+English *New Window* menu item, just as `summon-app --new-window-if-absent` does.
+
+Raycast does not expose the selected result to Airlock. Airlock recognizes Return delivered
+to Raycast and handles the next window activation within one second. A Raycast command
+that activates an app can therefore receive the same treatment as an application result.
+Launching by mouse or another key does not use this behavior.
+
 [#open-links]
 === Links that open on your workspace
 
