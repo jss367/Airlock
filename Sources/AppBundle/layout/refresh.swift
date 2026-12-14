@@ -166,6 +166,8 @@ private func refresh() async throws {
         MacApp.startupDeferredPids.remove(app.pid)
     }
 
+    try await focusPendingChromeWindow()
+
     // Garbage collect workspaces after apps, because workspaces contain apps.
     Workspace.garbageCollectUnusedWorkspaces()
 }

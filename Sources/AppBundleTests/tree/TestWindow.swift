@@ -38,9 +38,10 @@ final class TestWindow: Window, CustomStringConvertible {
         unbindFromParent()
     }
 
+    var testTitle: String?
     override var title: String {
         get async {
-            description
+            testTitle ?? description
         }
     }
 

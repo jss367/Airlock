@@ -76,6 +76,8 @@ extension CmdArgs {
                 die("subscribe is handled separately")
             case .summonApp:
                 command = SummonAppCommand(args: self as! SummonAppCmdArgs)
+            case .summonChrome:
+                command = SummonChromeCommand(args: self as! SummonChromeCmdArgs)
             case .summonWorkspace:
                 command = SummonWorkspaceCommand(args: self as! SummonWorkspaceCmdArgs)
             case .swap:

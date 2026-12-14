@@ -71,6 +71,7 @@ struct Config: ConvenienceCopyable {
     var focusFlash: FocusFlashSettings = .default
     var modeHints: ModeHintsSettings = .default
     var multiMonitor: MultiMonitorSettings = .default
+    var chrome = ChromeSettings()
     var links: LinksSettings = .default
 
     var onFocusChanged: [any Command] = []

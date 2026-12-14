@@ -219,6 +219,13 @@ include::airlock-summon-app.adoc[tags=synopsis]
 include::airlock-summon-app.adoc[tags=purpose]
 include::airlock-summon-app.adoc[tags=body]
 
+== summon-chrome
+----
+include::airlock-summon-chrome.adoc[tags=synopsis]
+----
+include::airlock-summon-chrome.adoc[tags=purpose]
+include::airlock-summon-chrome.adoc[tags=body]
+
 == summon-workspace
 ----
 include::./airlock-summon-workspace.adoc[tags=synopsis]
