@@ -77,6 +77,11 @@ let preventFocusStealingRequirement: FeatureRequirement = .windowManagement
         key: "enable-keyboard-shortcuts", isOn: { config.enableKeyboardShortcuts },
     ),
     BoolFeature(
+        title: "Open Raycast apps on this workspace",
+        summary: "Pressing Return in Raycast focuses a browser window here or opens a new one, and brings other apps here. Applies while Airlock and Window management are on, including shared workspaces. App preferences can override the default behavior.",
+        key: "raycast-app-launches", requirement: .windowManagement, isOn: { config.raycastAppLaunches },
+    ),
+    BoolFeature(
         title: "Built-in shortcuts",
         summary: "Adds Airlock's built-in key bindings underneath the ones in your config. Turn this off to use only the bindings your config lists, so an update that changes the built-in ones can't change your keys.",
         key: "inherit-default-bindings", isOn: { config.inheritDefaultBindings },

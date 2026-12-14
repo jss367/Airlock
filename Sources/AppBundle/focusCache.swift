@@ -23,6 +23,7 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
 /// stored state: an optimistic refresh can be cancelled between here and the report, and a stored
 /// marker would survive the cancellation to mislabel whatever the next session reports.
 @MainActor func updateFocusCache(_ nativeFocused: Window?) -> Bool {
+    if let handled = raycastAppLaunches.handleFocus(nativeFocused) { return handled }
     if nativeFocused?.parent is MacosPopupWindowsContainer {
         return false
     }

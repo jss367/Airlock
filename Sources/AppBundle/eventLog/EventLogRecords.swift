@@ -91,14 +91,16 @@ struct GraceOpenedRecord: Encodable, Sendable {
 }
 
 /// The user pressed Return or keypad Enter, which opens the one-second window in which an activated
-/// app's window is pulled to the focused workspace. Says nothing about where the key went.
+/// app's window is pulled to the focused workspace. The recipient helps diagnose Raycast launches.
 struct LaunchKeyPressedRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "launch-key-pressed"
+    // periphery:ignore - serialized to JSON
+    var sourceAppBundleId: String? = nil
 }
 
-/// An app was activated right after a launch key press, and `prevent-focus-stealing` would have
-/// blocked its window. Airlock moved the window to the focused workspace and focused it instead.
+/// An app was activated right after a launch key press. Focus protection or Raycast launch
+/// handling moved the window to the focused workspace and focused it instead.
 struct WindowPulledRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "window-pulled"

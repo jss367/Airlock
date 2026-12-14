@@ -88,7 +88,13 @@ enum GlobalObserver {
         // A launcher activates the app a moment after Return, with no click and no Airlock hotkey
         NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
             guard isLaunchKeyPress(keyCode: event.keyCode, isRepeat: event.isARepeat) else { return }
-            Task { @MainActor in markLaunchKeyPress() }
+            // Capture before queuing: by the time the Task runs, the launched app may be frontmost.
+            let pid = event.cgEvent.map { pid_t($0.getIntegerValueField(.eventTargetUnixProcessID)) } ?? 0
+            let source = pid > 0 ? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier : NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            MainActor.assumeIsolated {
+                markLaunchKeyPress(sourceAppBundleId: source)
+                raycastAppLaunches.markReturn(sourceAppBundleId: source)
+            }
         }
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             Task { @MainActor in

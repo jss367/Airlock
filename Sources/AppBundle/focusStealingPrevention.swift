@@ -49,6 +49,7 @@ final class FocusStealingPreventionState {
 
 /// Allow notifications caused by a user action to arrive before protecting focus again.
 @MainActor func markUserInitiatedFocusChange(source: GraceSource) {
+    raycastAppLaunches.reset()
     focusStealingPrevention.markUserInitiatedFocusChange()
     logEvent(GraceOpenedRecord(source: source))
 }
@@ -62,9 +63,9 @@ final class FocusStealingPreventionState {
 /// key monitors can't see which app got the key, so any Return press counts for one second. Unlike
 /// the grace window it doesn't let focus leave the workspace: `updateFocusCache` moves the activated
 /// window here instead.
-@MainActor func markLaunchKeyPress() {
+@MainActor func markLaunchKeyPress(sourceAppBundleId: String? = nil) {
     focusStealingPrevention.markLaunchKeyPress()
-    logEvent(LaunchKeyPressedRecord())
+    logEvent(LaunchKeyPressedRecord(sourceAppBundleId: sourceAppBundleId))
 }
 @MainActor func consumeLaunchKeyPress() -> Bool { focusStealingPrevention.consumeLaunchKeyPress() }
 
@@ -74,6 +75,7 @@ func isLaunchKeyPress(keyCode: UInt16, isRepeat: Bool) -> Bool {
 }
 
 @MainActor func resetFocusStealingPreventionForTests() {
+    raycastAppLaunches.reset()
     focusStealingPrevention.reset()
     focusAttention.reset()
 }

@@ -72,6 +72,10 @@ inherit-default-bindings = true
 # One of: 'cross-workspace' (default), 'always', 'off'
 prevent-focus-stealing = 'cross-workspace'
 
+# Raycast Return launches: browsers use a window here or open a new one; other apps come here.
+# Only while Airlock and window management are enabled, even if focus protection is off.
+raycast-app-launches = false
+
 # Values in [multi-monitor] replace the top-level ones while more than one monitor is
 # connected, and stop applying when you go back to one. Supported keys:
 # prevent-focus-stealing, app-switching-scope
