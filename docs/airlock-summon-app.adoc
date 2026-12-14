@@ -25,6 +25,7 @@ If the app is running and has a window on the current workspace, focus it.
 If the app is running but its windows are on another workspace, move one to the current workspace.
 If the app is running without a window Airlock manages, activate it. Like a click on its Dock icon, this asks the app to reopen, and most apps open a window if they have none.
 If the app is not running, launch it.
+If the app was hidden with macOS Hide (Cmd-H), unhide it before focusing or moving its window.
 
 Moving a window suits apps that keep a single window, such as a music player or a chat app.
 For apps whose windows belong to one project, such as an editor, a terminal, or a browser, use `--new-window-if-absent`.

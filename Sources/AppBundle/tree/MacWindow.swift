@@ -152,6 +152,13 @@ final class MacWindow: Window {
     @MainActor override var isMacosAppHidden: Bool { macApp.nsApp.isHidden }
 
     @MainActor
+    override func unhideMacosApp() {
+        // Request unhiding without treating the immediate return value as the final visibility state.
+        // The session activates this app after moving its window into place.
+        macApp.nsApp.unhide()
+    }
+
+    @MainActor
     override func nativeFocus() {
         macApp.nativeFocus(windowId)
     }

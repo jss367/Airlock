@@ -58,6 +58,86 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(focus.windowOrNil === window)
     }
 
+    func testSummonUnhidesAndMovesHiddenAppAndRemembersSource() async throws {
+        config.automaticallyUnhideMacosHiddenApps = false
+        let destination = focus.workspace
+        let source = Workspace.get(byName: "source")
+        let window = TestWindow.new(id: 1, parent: source.rootTilingContainer)
+        window.isMacosAppHiddenForTests = true
+        try await normalizeLayoutReason()
+        XCTAssertTrue(window.parent is MacosHiddenAppsWindowsContainer)
+        let io = CmdIo(stdin: .emptyStdin)
+
+        XCTAssertTrue(summonAppWindow(window, to: destination, io: io))
+        try await normalizeLayoutReason()
+
+        XCTAssertFalse(window.isMacosAppHidden)
+        XCTAssertEqual(window.layoutReason, .standard)
+        XCTAssertTrue(window.nodeWorkspace === destination)
+        XCTAssertTrue(window.isFloating)
+        XCTAssertTrue(focus.windowOrNil === window)
+        XCTAssertEqual(window.summonOrigin?.workspaceName, source.name)
+        XCTAssertEqual(window.summonOrigin?.floating, false)
+        XCTAssertTrue(io.stderr.isEmpty)
+    }
+
+    func testSummonUnhidesAppAlreadyOnDestination() async throws {
+        config.automaticallyUnhideMacosHiddenApps = false
+        let workspace = focus.workspace
+        let window = TestWindow.new(id: 1, parent: workspace)
+        window.isMacosAppHiddenForTests = true
+        try await normalizeLayoutReason()
+
+        XCTAssertTrue(summonAppWindow(window, to: workspace, io: CmdIo(stdin: .emptyStdin)))
+
+        XCTAssertFalse(window.isMacosAppHidden)
+        XCTAssertEqual(window.layoutReason, .standard)
+        XCTAssertTrue(window.isFloating)
+        XCTAssertTrue(focus.windowOrNil === window)
+        XCTAssertNil(window.summonOrigin)
+    }
+
+    func testUnmanagedSummonDoesNotUnhideAppOnAnotherWorkspace() async throws {
+        config.automaticallyUnhideMacosHiddenApps = false
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "source"))
+        window.isMacosAppHiddenForTests = true
+        try await normalizeLayoutReason()
+        config.enableWindowManagement = false
+        let parent = window.parent
+
+        XCTAssertFalse(summonAppWindow(window, to: focus.workspace, io: CmdIo(stdin: .emptyStdin)))
+
+        XCTAssertTrue(window.isMacosAppHidden)
+        XCTAssertTrue(window.parent === parent)
+    }
+
+    func testHiddenAppCanBeSummonedBeforeHiddenContainerRefresh() {
+        let destination = focus.workspace
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "source"))
+        window.isMacosAppHiddenForTests = true
+
+        XCTAssertTrue(summonAppWindow(window, to: destination, io: CmdIo(stdin: .emptyStdin)))
+
+        XCTAssertFalse(window.isMacosAppHidden)
+        XCTAssertTrue(window.nodeWorkspace === destination)
+        XCTAssertTrue(focus.windowOrNil === window)
+    }
+
+    func testSummonStillRejectsNativeFullscreenOnAnotherWorkspace() async throws {
+        let source = Workspace.get(byName: "source")
+        let window = TestWindow.new(id: 1, parent: source)
+        window.isMacosFullscreenForTests = true
+        try await normalizeLayoutReason()
+        let parent = window.parent
+        let io = CmdIo(stdin: .emptyStdin)
+
+        XCTAssertFalse(summonAppWindow(window, to: focus.workspace, io: io))
+
+        XCTAssertTrue(window.parent === parent)
+        XCTAssertTrue(window.nodeWorkspace === source)
+        XCTAssertTrue(io.stderr.joined().contains("native fullscreen"))
+    }
+
     func testSummonedWindowIsFocusedWhenItAppears() {
         let workspace = focus.workspace
         let existing = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
