@@ -58,6 +58,68 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(focus.windowOrNil === window)
     }
 
+    func testSummonRaisesAfterLayoutAndRaisesAgainWhenAlreadyFocused() async throws {
+        defer { focusEvents.cancelRefresh() }
+        let destination = focus.workspace
+        let previous = TestWindow.new(id: 1, parent: destination, app: .other)
+        let window = TestWindow.new(id: 2, parent: Workspace.get(byName: "source"))
+        XCTAssertTrue(previous.focusWindow())
+
+        for attempt in 1 ... 2 {
+            var laidOut = false
+            window.duringGetAxRect = {
+                XCTAssertEqual(window.raiseCount, attempt - 1)
+                laidOut = true
+            }
+            try await runLightSession(.hotkeyBinding, .enabled, syncFocusBeforeBody: false) {
+                XCTAssertTrue(summonAppWindow(window, to: destination, io: CmdIo(stdin: .emptyStdin)))
+                XCTAssertEqual(window.raiseCount, attempt - 1)
+            }
+            window.duringGetAxRect = nil
+            XCTAssertTrue(laidOut)
+            XCTAssertTrue(window.nodeWorkspace === destination)
+            XCTAssertTrue(TestApp.shared.focusedWindow === window)
+            XCTAssertEqual(window.raiseCount, attempt)
+        }
+    }
+
+    func testSummonDoesNotRaiseWhenAnotherCommandTakesFocus() async throws {
+        defer { focusEvents.cancelRefresh() }
+        let workspace = focus.workspace
+        let summoned = TestWindow.new(id: 1, parent: workspace)
+        let other = TestWindow.new(id: 2, parent: workspace)
+        XCTAssertTrue(summoned.focusWindow())
+
+        try await runLightSession(.hotkeyBinding, .enabled, syncFocusBeforeBody: false) {
+            XCTAssertTrue(summonAppWindow(summoned, to: workspace, io: CmdIo(stdin: .emptyStdin)))
+            XCTAssertTrue(other.focusWindow())
+        }
+
+        XCTAssertTrue(TestApp.shared.focusedWindow === other)
+        XCTAssertEqual(summoned.raiseCount, 0)
+        XCTAssertEqual(other.raiseCount, 0)
+    }
+
+    func testSummonDoesNotStealFocusBackAfterLayout() async throws {
+        defer { focusEvents.cancelRefresh() }
+        let workspace = focus.workspace
+        let other = TestWindow.new(id: 1, parent: workspace)
+        let summoned = TestWindow.new(id: 2, parent: Workspace.get(byName: "source"))
+        XCTAssertTrue(other.focusWindow())
+        summoned.duringGetAxRect = {
+            XCTAssertTrue(other.focusWindow())
+            other.nativeFocus()
+        }
+
+        try await runLightSession(.hotkeyBinding, .enabled, syncFocusBeforeBody: false) {
+            XCTAssertTrue(summonAppWindow(summoned, to: workspace, io: CmdIo(stdin: .emptyStdin)))
+        }
+
+        XCTAssertTrue(focus.windowOrNil === other)
+        XCTAssertTrue(TestApp.shared.focusedWindow === other)
+        XCTAssertEqual(summoned.raiseCount, 0)
+    }
+
     func testSummonUnhidesAndMovesHiddenAppAndRemembersSource() async throws {
         config.automaticallyUnhideMacosHiddenApps = false
         let destination = focus.workspace
@@ -149,6 +211,7 @@ final class SummonAppWindowTest: XCTestCase {
 
         XCTAssertTrue(focus.windowOrNil === summoned)
         XCTAssertTrue(TestApp.shared.focusedWindow === summoned)
+        XCTAssertEqual(summoned.raiseCount, 1)
         XCTAssertNil(summonedWindowRequest)
     }
 

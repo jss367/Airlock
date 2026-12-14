@@ -204,7 +204,7 @@ private final class FakeLayoutWindow: Window {
     override func getAxSize() async throws -> CGSize? { rect.size }
     override var title: String { get async { "Fixture" } }
     override var isHiddenInCorner: Bool { hidden }
-    @MainActor override func nativeFocus() { appForTests = TestApp.shared; TestApp.shared.focusedWindow = self }
+    @MainActor override func nativeFocus(raise: Bool = false) { appForTests = TestApp.shared; TestApp.shared.focusedWindow = self }
     @MainActor override func closeAxWindow() { unbindFromParent() }
     @MainActor override func getAxRect() async throws -> Rect? {
         if let query = rectQuery { rectQuery = nil; return try await query() }

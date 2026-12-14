@@ -159,8 +159,8 @@ final class MacWindow: Window {
     }
 
     @MainActor
-    override func nativeFocus() {
-        macApp.nativeFocus(windowId)
+    override func nativeFocus(raise: Bool = false) {
+        macApp.nativeFocus(windowId, raise: raise)
     }
 
     @MainActor
