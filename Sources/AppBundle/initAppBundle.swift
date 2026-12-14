@@ -2,7 +2,14 @@ import AppKit
 import Common
 import Foundation
 
+// NSWorkspace passes our environment to newly launched apps. An Electron-based
+// launcher can leave this flag set, making other Electron apps run as Node.js.
+func clearInheritedElectronMode() {
+    unsetenv("ELECTRON_RUN_AS_NODE")
+}
+
 @MainActor public func initAppBundle() {
+    clearInheritedElectronMode()
     Task {
         await withErrorReporting("Starting Airlock", userMessage: "Airlock could not finish starting. Try quitting and reopening it.") {
             try await initAppBundleImpl()
