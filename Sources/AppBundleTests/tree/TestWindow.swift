@@ -69,6 +69,13 @@ final class TestWindow: Window, CustomStringConvertible {
     var isMacosMinimizedForTests = false
     @MainActor override var isMacosMinimized: Bool { get async throws { isMacosMinimizedForTests } }
 
+    var canUnhideMacosAppForTests = true
+    @MainActor override func unhideMacosApp() -> Bool {
+        guard canUnhideMacosAppForTests else { return false }
+        isMacosAppHiddenForTests = false
+        return true
+    }
+
     var isMacosAppHiddenForTests = false
     @MainActor override var isMacosAppHidden: Bool { isMacosAppHiddenForTests }
 }

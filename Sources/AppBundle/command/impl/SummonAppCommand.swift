@@ -128,15 +128,26 @@ func summonAppAction(managedPids: Set<pid_t>, newWindowIfAbsent: Bool, workspace
 /// Existing-window path, separate from app discovery and launching so it can be tested with synthetic windows.
 @MainActor
 func summonAppWindow(_ window: Window, to workspace: Workspace, io: CmdIo) -> Bool {
-    if window.nodeWorkspace == workspace {
-        _ = window.focusWindow()
-        return true
-    }
-    guard config.enableWindowManagement else {
+    let moving = window.nodeWorkspace != workspace
+    guard !moving || config.enableWindowManagement else {
         return reportWindowManagementIsOff(io, "Summoning an app window to another workspace")
     }
+    // Cmd-H moves the app's windows into a hidden container. An explicit summon is a request to
+    // show the app again, even when automatically unhiding apps is disabled.
+    if window.parent is MacosHiddenAppsWindowsContainer, let source = window.nodeWorkspace {
+        guard window.unhideMacosApp() else { return io.err("Could not unhide the app") }
+        let wasTiling = window.parentKindOutsideMacosState == .tilingContainer
+        window.layoutReason = .standard
+        let parent: NonLeafTreeNodeObject = wasTiling ? source.rootTilingContainer : source
+        window.bind(to: parent, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+    } else if window.isMacosAppHidden {
+        guard window.unhideMacosApp() else { return io.err("Could not unhide the app") }
+    }
+    if !moving {
+        return window.focusWindow()
+    }
     guard window.layoutReason == .standard, window.parent is Workspace || window.parent is TilingContainer else {
-        return io.err("Cannot bring a minimized, hidden, or native fullscreen window here")
+        return io.err("Cannot bring a minimized or native fullscreen window here")
     }
     rememberSummon(window)
     // The session focuses natively after layout moves the window, avoiding a premature workspace pull.

@@ -152,6 +152,11 @@ final class MacWindow: Window {
     @MainActor override var isMacosAppHidden: Bool { macApp.nsApp.isHidden }
 
     @MainActor
+    override func unhideMacosApp() -> Bool {
+        !macApp.nsApp.isHidden || macApp.nsApp.unhide()
+    }
+
+    @MainActor
     override func nativeFocus() {
         macApp.nativeFocus(windowId)
     }
