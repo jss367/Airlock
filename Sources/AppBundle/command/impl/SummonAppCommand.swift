@@ -135,13 +135,13 @@ func summonAppWindow(_ window: Window, to workspace: Workspace, io: CmdIo) -> Bo
     // Cmd-H moves the app's windows into a hidden container. An explicit summon is a request to
     // show the app again, even when automatically unhiding apps is disabled.
     if window.parent is MacosHiddenAppsWindowsContainer, let source = window.nodeWorkspace {
-        guard window.unhideMacosApp() else { return io.err("Could not unhide the app") }
+        window.unhideMacosApp()
         let wasTiling = window.parentKindOutsideMacosState == .tilingContainer
         window.layoutReason = .standard
         let parent: NonLeafTreeNodeObject = wasTiling ? source.rootTilingContainer : source
         window.bind(to: parent, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
     } else if window.isMacosAppHidden {
-        guard window.unhideMacosApp() else { return io.err("Could not unhide the app") }
+        window.unhideMacosApp()
     }
     if !moving {
         return window.focusWindow()

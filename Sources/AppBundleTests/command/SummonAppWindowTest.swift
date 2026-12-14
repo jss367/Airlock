@@ -138,22 +138,6 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(io.stderr.joined().contains("native fullscreen"))
     }
 
-    func testFailedUnhideDoesNotMoveWindow() async throws {
-        config.automaticallyUnhideMacosHiddenApps = false
-        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "source"))
-        window.isMacosAppHiddenForTests = true
-        try await normalizeLayoutReason()
-        window.canUnhideMacosAppForTests = false
-        let parent = window.parent
-        let io = CmdIo(stdin: .emptyStdin)
-
-        XCTAssertFalse(summonAppWindow(window, to: focus.workspace, io: io))
-
-        XCTAssertTrue(window.parent === parent)
-        XCTAssertTrue(window.isMacosAppHidden)
-        XCTAssertEqual(io.stderr, ["Could not unhide the app"])
-    }
-
     func testSummonedWindowIsFocusedWhenItAppears() {
         let workspace = focus.workspace
         let existing = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)

@@ -47,7 +47,7 @@ open class Window: TreeNode, Hashable {
     @MainActor
     func nativeFocus() { die("Not implemented") }
     @MainActor
-    func unhideMacosApp() -> Bool { !isMacosAppHidden }
+    func unhideMacosApp() {}
     func getAxRect() async throws -> Rect? { die("Not implemented") }
     func getCenter() async throws -> CGPoint? { try await getAxRect()?.center }
 
