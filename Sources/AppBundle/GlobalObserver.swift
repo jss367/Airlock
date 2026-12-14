@@ -2,6 +2,52 @@ import AppKit
 import Common
 
 enum GlobalObserver {
+    @MainActor private static var launchKeyTap: CFMachPort?
+
+    /// NSEvent's global monitor receives a forwarded copy whose target PID can be Airlock
+    /// itself. Read the annotated session event before that forwarding changes the recipient.
+    @MainActor
+    private static func installLaunchKeyMonitor() {
+        // Pass every event through unchanged. A default tap runs before delivery and uses the
+        // Accessibility authorization Airlock already needs for its other event taps.
+        if let tap = CGEvent.tapCreate(tap: .cgAnnotatedSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                       eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: { _, type, event, _ in
+                                           MainActor.assumeIsolated {
+                                               if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                                                   if let tap = GlobalObserver.launchKeyTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                                                   return
+                                               }
+                                               guard type == .keyDown,
+                                                     isLaunchKeyPress(keyCode: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
+                                                                      isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0) else { return }
+                                               let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
+                                               let target = pid > 0 ? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier : nil
+                                               GlobalObserver.recordLaunchKey(targetBundleId: target, capture: "annotated-session-tap")
+                                           }
+                                           return Unmanaged.passUnretained(event)
+                                       }, userInfo: nil)
+        {
+            launchKeyTap = tap
+            CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        } else {
+            // Preserve the existing launch-key behavior if macOS cannot install a tap. The
+            // global monitor's target PID is not a reliable source; use the frontmost app.
+            NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
+                guard isLaunchKeyPress(keyCode: event.keyCode, isRepeat: event.isARepeat) else { return }
+                MainActor.assumeIsolated { recordLaunchKey(targetBundleId: nil, capture: "global-monitor") }
+            }
+        }
+    }
+
+    @MainActor
+    private static func recordLaunchKey(targetBundleId: String?, capture: String) {
+        guard let source = launchKeySourceBundleId(targetBundleId: targetBundleId,
+                                                   frontmostBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+                                                   observerBundleId: airlockAppId) else { return }
+        markLaunchKeyPress(sourceAppBundleId: source, capture: capture)
+        raycastAppLaunches.markReturn(sourceAppBundleId: source)
+    }
+
     private static func onNotif(_ notification: Notification) {
         // Third line of defence against lock screen window. See: closedWindowsCache
         // Second and third lines of defence are technically needed only to avoid potential flickering
@@ -85,17 +131,7 @@ enum GlobalObserver {
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
             Task { @MainActor in markUserInitiatedFocusChange(source: .mouseDown) }
         }
-        // A launcher activates the app a moment after Return, with no click and no Airlock hotkey
-        NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
-            guard isLaunchKeyPress(keyCode: event.keyCode, isRepeat: event.isARepeat) else { return }
-            // Capture before queuing: by the time the Task runs, the launched app may be frontmost.
-            let pid = event.cgEvent.map { pid_t($0.getIntegerValueField(.eventTargetUnixProcessID)) } ?? 0
-            let source = pid > 0 ? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier : NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            MainActor.assumeIsolated {
-                markLaunchKeyPress(sourceAppBundleId: source)
-                raycastAppLaunches.markReturn(sourceAppBundleId: source)
-            }
-        }
+        installLaunchKeyMonitor()
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             Task { @MainActor in
                 markUserInitiatedFocusChange(source: .mouseUp)

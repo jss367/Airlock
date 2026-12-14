@@ -63,15 +63,21 @@ final class FocusStealingPreventionState {
 /// key monitors can't see which app got the key, so any Return press counts for one second. Unlike
 /// the grace window it doesn't let focus leave the workspace: `updateFocusCache` moves the activated
 /// window here instead.
-@MainActor func markLaunchKeyPress(sourceAppBundleId: String? = nil) {
+@MainActor func markLaunchKeyPress(sourceAppBundleId: String? = nil, capture: String? = nil) {
     focusStealingPrevention.markLaunchKeyPress()
-    logEvent(LaunchKeyPressedRecord(sourceAppBundleId: sourceAppBundleId))
+    logEvent(LaunchKeyPressedRecord(sourceAppBundleId: sourceAppBundleId, capture: capture))
 }
 @MainActor func consumeLaunchKeyPress() -> Bool { focusStealingPrevention.consumeLaunchKeyPress() }
 
 /// Return and keypad Enter. A held key repeats, and the repeats say nothing new about intent.
 func isLaunchKeyPress(keyCode: UInt16, isRepeat: Bool) -> Bool {
     !isRepeat && (keyCode == 36 || keyCode == 76)
+}
+
+/// A forwarded observer copy must never identify the observer as the original recipient.
+func launchKeySourceBundleId(targetBundleId: String?, frontmostBundleId: String?, observerBundleId: String) -> String? {
+    if let targetBundleId, targetBundleId != observerBundleId { return targetBundleId }
+    return frontmostBundleId == observerBundleId ? nil : frontmostBundleId
 }
 
 @MainActor func resetFocusStealingPreventionForTests() {

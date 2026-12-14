@@ -97,6 +97,8 @@ struct LaunchKeyPressedRecord: Encodable, Sendable {
     private(set) var _event = "launch-key-pressed"
     // periphery:ignore - serialized to JSON
     var sourceAppBundleId: String? = nil
+    // periphery:ignore - serialized to JSON
+    var capture: String? = nil
 }
 
 /// An app was activated right after a launch key press. Focus protection or Raycast launch

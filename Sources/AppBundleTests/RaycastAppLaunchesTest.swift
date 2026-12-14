@@ -7,6 +7,13 @@ final class RaycastAppLaunchesTest: XCTestCase {
     private var current: Window!
     private var elsewhere: Window!
 
+    func testForwardedMonitorTargetDoesNotIdentifyAirlockAsTheRecipient() {
+        XCTAssertEqual(launchKeySourceBundleId(targetBundleId: "dev.airlock", frontmostBundleId: "com.raycast.macos", observerBundleId: "dev.airlock"), "com.raycast.macos")
+        XCTAssertEqual(launchKeySourceBundleId(targetBundleId: "com.raycast.macos", frontmostBundleId: "com.brave.Browser", observerBundleId: "dev.airlock"), "com.raycast.macos")
+        XCTAssertNil(launchKeySourceBundleId(targetBundleId: "dev.airlock", frontmostBundleId: "dev.airlock", observerBundleId: "dev.airlock"))
+        XCTAssertEqual(launchKeySourceBundleId(targetBundleId: nil, frontmostBundleId: "com.apple.Terminal", observerBundleId: "dev.airlock"), "com.apple.Terminal")
+    }
+
     override func setUp() async throws {
         setUpWorkspacesForTests()
         config.raycastAppLaunches = true
