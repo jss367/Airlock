@@ -45,7 +45,7 @@ open class Window: TreeNode, Hashable {
     /// Whether the window's app is hidden by macOS (cmd-h)
     @MainActor var isMacosAppHidden: Bool { false }
     @MainActor
-    func nativeFocus() { die("Not implemented") }
+    func nativeFocus(raise: Bool = false) { die("Not implemented") }
     @MainActor
     func unhideMacosApp() {}
     func getAxRect() async throws -> Rect? { die("Not implemented") }

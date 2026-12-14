@@ -24,8 +24,11 @@ final class TestWindow: Window, CustomStringConvertible {
 
     nonisolated var description: String { "TestWindow(\(windowId))" }
 
+    private(set) var raiseCount = 0
+
     @MainActor
-    override func nativeFocus() {
+    override func nativeFocus(raise: Bool = false) {
+        if raise { raiseCount += 1 }
         let app = app as! TestApp
         appForTests = app
         app.focusedWindow = self

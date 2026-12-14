@@ -45,7 +45,7 @@ struct SummonAppCommand: Command {
             case .summon(let window):
                 if rule == .visit && home == nil {
                     guard let workspace = window.nodeWorkspace, checkWorkspaceCanBeFocused(workspace, io) else { return false }
-                    return window.focusWindow()
+                    return focusSummonedWindow(window)
                 }
                 return summonAppWindow(window, to: target, io: io)
             case .openNewWindow:
@@ -144,15 +144,20 @@ func summonAppWindow(_ window: Window, to workspace: Workspace, io: CmdIo) -> Bo
         window.unhideMacosApp()
     }
     if !moving {
-        return window.focusWindow()
+        return focusSummonedWindow(window)
     }
     guard window.layoutReason == .standard, window.parent is Workspace || window.parent is TilingContainer else {
         return io.err("Cannot bring a minimized or native fullscreen window here")
     }
     rememberSummon(window)
-    // The session focuses natively after layout moves the window, avoiding a premature workspace pull.
     _ = window.bindAsFloatingWindow(to: workspace)
-    _ = window.focusWindow()
+    return focusSummonedWindow(window)
+}
+
+@MainActor
+private func focusSummonedWindow(_ window: Window) -> Bool {
+    guard window.focusWindow() else { return false }
+    SessionFocus.current?.windowToRaise = window
     return true
 }
 
@@ -180,7 +185,7 @@ func focusIfSummonedWindow(_ window: Window, now: Date = .now) {
     // Skip if a callback moved the window away or the user has left the workspace since summoning.
     guard window.nodeWorkspace == request.workspace, focus.workspace == request.workspace else { return }
     _ = window.focusWindow()
-    window.nativeFocus()
+    window.nativeFocus(raise: true)
 }
 
 @MainActor

@@ -52,6 +52,14 @@ func runRefreshSessionBlocking(
     }
 }
 
+/// A summon must wait until layout has restored the window from the hiding corner.
+/// Keep the request local to this session so a canceled command can't raise a window later.
+@MainActor
+final class SessionFocus {
+    @TaskLocal static var current: SessionFocus?
+    weak var windowToRaise: Window?
+}
+
 @MainActor
 func runLightSession<T>(
     _ event: RefreshSessionEvent,
@@ -86,7 +94,8 @@ func runLightSession<T>(
                 let focusBefore = focus.windowOrNil
 
                 if syncFocusBeforeBody { refreshModel(focusSyncedFromMacOs: focusSyncedFromMacOs) }
-                let result = try await body()
+                let sessionFocus = SessionFocus()
+                let result = try await SessionFocus.$current.withValue(sessionFocus) { try await body() }
                 try await checkEffects()
                 refreshModel()
 
@@ -97,8 +106,11 @@ func runLightSession<T>(
                 try await layoutWorkspaces(admissionCheck: checkEffects)
                 try await checkEffects()
                 FocusFlashController.shared.flushPendingFlash()
-                if focusBefore != focusAfter {
-                    focusAfter?.nativeFocus() // syncFocusToMacOs
+                if let focusAfter, focusAfter === sessionFocus.windowToRaise {
+                    // Layout can suspend. Don't steal focus back from a newer selection.
+                    if focusAfter === focus.windowOrNil { focusAfter.nativeFocus(raise: true) }
+                } else if focusBefore != focusAfter {
+                    focusAfter?.nativeFocus()
                 }
                 scheduleRefreshSession(event)
                 return result
