@@ -38,6 +38,7 @@ public enum CmdKind: String, CaseIterable, Equatable, Sendable {
     case split
     case subscribe
     case summonApp = "summon-app"
+    case summonChrome = "summon-chrome"
     case summonWorkspace = "summon-workspace"
     case swap
     case triggerBinding = "trigger-binding"
@@ -130,6 +131,8 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
                 result[kind.rawValue] = SubCommandParser(parseSubscribeCmdArgs)
             case .summonApp:
                 result[kind.rawValue] = SubCommandParser(SummonAppCmdArgs.init)
+            case .summonChrome:
+                result[kind.rawValue] = SubCommandParser(SummonChromeCmdArgs.init)
             case .summonWorkspace:
                 result[kind.rawValue] = SubCommandParser(SummonWorkspaceCmdArgs.init)
             case .swap:
@@ -203,6 +206,7 @@ extension CmdKind {
                  .resize,
                  .split,
                  .summonApp,
+                 .summonChrome,
                  .summonWorkspace,
                  .swap,
                  .triggerBinding,

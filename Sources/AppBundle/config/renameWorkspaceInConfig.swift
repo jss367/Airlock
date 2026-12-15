@@ -80,7 +80,7 @@ func configStillReferences(_ config: Config, workspace name: String) -> Bool {
     return config.persistentWorkspaces.contains(name) ||
         config.sharedWorkspaces.contains(name) ||
         config.workspaceHints[name] != nil || config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil ||
-        config.appWorkspaces.values.contains(name) ||
+        config.chrome.workspaces[name] != nil || config.appWorkspaces.values.contains(name) ||
         config.workspaceToMonitorForceAssignment[name] != nil ||
         config.onWindowDetected.contains { $0.matcher.workspace == name } ||
         commands.contains { command in
@@ -89,7 +89,7 @@ func configStillReferences(_ config: Config, workspace name: String) -> Bool {
         }
 }
 
-private let workspaceNameKeyTables: Set<String> = ["workspace-hints", "workspace-icons", "workspace-colors", "workspaces.names", "workspace-to-monitor-force-assignment"]
+private let workspaceNameKeyTables: Set<String> = ["chrome.workspaces", "workspace-hints", "workspace-icons", "workspace-colors", "workspaces.names", "workspace-to-monitor-force-assignment"]
 private let rootCommandKeys: Set<String> = ["after-startup-command", "on-focus-changed", "on-mode-changed", "on-focused-monitor-changed"]
 
 private enum TomlField { case workspaceName, commands, other }

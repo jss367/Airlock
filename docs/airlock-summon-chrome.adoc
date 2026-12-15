@@ -1,0 +1,51 @@
+= airlock-summon-chrome(1)
+include::util/man-attributes.adoc[]
+// tag::purpose[]
+:manpurpose: Focus or open a Google Chrome profile on the current workspace
+// end::purpose[]
+:manname: airlock-summon-chrome
+
+== Synopsis
+[verse]
+// tag::synopsis[]
+airlock summon-chrome [-h|--help] [--profile <profile>]
+// end::synopsis[]
+
+== Description
+// tag::body[]
+{manpurpose}
+
+Airlock selects the profile assigned to the focused workspace in [chrome.workspaces], or the default from [chrome].
+It focuses the most recently used matching window here. If none exists, it opens a new window with that profile.
+Windows on other workspaces stay put. This command leaves clicked links and ordinary app launches unchanged.
+
+[source,toml]
+----
+[chrome]
+    default = 'personal'
+
+[chrome.profiles]
+    personal = { directory = 'Default', label = 'Personal' }
+    work = { directory = 'Profile 1', label = 'Work' }
+
+[chrome.workspaces]
+    Office = 'work'
+
+[mode.main.binding]
+    option-c = 'summon-chrome'
+    option-h = 'summon-chrome --profile personal'
+----
+
+For each profile, use the final folder name from the profile path at chrome://version as the directory.
+The label must exactly match the profile name after " - Google Chrome - " in the window title reported by
+'airlock list-windows --all'. If Chrome omits the label or it changes, Airlock cannot recognize the existing
+window and will open a new one. Give each profile a unique label and directory.
+
+== Options
+include::./util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+--profile <profile>:: Use the named entry in [chrome.profiles] regardless of workspace.
+// end::body[]
+
+include::util/man-footer.adoc[]

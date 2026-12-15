@@ -73,6 +73,8 @@ airlock -h;
 
     | summon-workspace [--fail-if-noop] <workspace> [--fail-if-noop]
 
+    | summon-chrome [--profile <profile>]
+
     | summon-app [--new-window|--new-window-if-absent] <app_name> [--new-window|--new-window-if-absent]
 
     | trigger-binding <binding> --mode <mode_id>
@@ -121,6 +123,7 @@ airlock -h;
 <mode_id> ::= {{{ airlock config --get mode --keys }}};
 <workspace> ::= {{{ airlock list-workspaces --monitor all --empty no }}};
 <number> ::= {{{ true }}};
+<profile> ::= {{{ true }}};
 <monitor_pattern> ::= {{{ true }}};
 <app_name> ::= {{{ airlock list-apps --format '%{app-name}' }}};
 

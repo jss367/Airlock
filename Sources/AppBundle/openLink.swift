@@ -201,7 +201,7 @@ private func forwardLink(_ url: URL, to browser: LinkBrowser) {
 
 /// Starts the browser's executable directly. A second copy of a running browser passes its
 /// arguments to the first and exits, which `NSWorkspace` can't do without starting a new instance.
-private func runBrowser(_ browser: LinkBrowser, arguments: [String]) throws {
+func runBrowser(_ browser: LinkBrowser, arguments: [String]) throws {
     guard let executable = Bundle(url: browser.url)?.executableURL else {
         throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: browser.url.path])
     }

@@ -176,7 +176,9 @@ In *Settings → General → App preferences*, choose an app and select its beha
 * `new-window-if-absent` keeps other projects' windows in place and asks the app for a new window when necessary.
 * `follow-project` uses a local window or opens the current coding project's folder in the app. Outside a project it uses the new-window behavior.
 
-These preferences apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. If an app has an assigned workspace or a preference other than `bring`, pressing Return in another app leaves <<prevent-focus-stealing,focus protection>> in place. Launch the app through Airlock to visit its workspace, open a new window, or open a project folder.
+For separate Google Chrome profiles on different workspaces, use xref:commands.adoc#summon-chrome[summon-chrome]. Set the default profile in `[chrome]` and assign exceptions in `[chrome.workspaces]`.
+
+The app preferences above apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. If an app has an assigned workspace or a preference other than `bring`, pressing Return in another app leaves <<prevent-focus-stealing,focus protection>> in place. Launch the app through Airlock to visit its workspace, open a new window, or open a project folder.
 
 === Workspace templates
 
