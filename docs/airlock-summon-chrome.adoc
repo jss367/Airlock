@@ -37,6 +37,10 @@ Windows on other workspaces stay put. This command leaves clicked links and ordi
 ----
 
 Use the email address signed in to the Chrome profile on each Mac. Signing in to a website alone is insufficient.
+On Macs that protect browser data, Airlock asks you to select `~/Library/Application Support/Google/Chrome`
+in a folder picker. Confirm the Chrome folder to grant access on this Mac. If you cancel, the command stops.
+You can use the directory and label settings below to skip this permission.
+
 Each time you run the command, Airlock looks up the address in Chrome's local `Local State` file
 and determines the profile directory and window label. The address match ignores case.
 If the file is unreadable, the profile is missing, or multiple profiles match the address or window label,

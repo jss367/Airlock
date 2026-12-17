@@ -17,7 +17,7 @@ struct SummonChromeCommand: Command {
                 profile = configured
             case .email(let email):
                 do {
-                    profile = try await ChromeLocalState.resolve(email: email)
+                    profile = try await ChromeProfileAccess.resolve(email: email)
                 } catch {
                     return io.err("Cannot resolve Chrome profile '\(name)'. \(error.localizedDescription)")
                 }

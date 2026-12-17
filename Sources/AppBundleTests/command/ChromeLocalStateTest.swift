@@ -22,6 +22,14 @@ final class ChromeLocalStateTest: XCTestCase {
         try Data(#"{"profile":{"info_cache":{\#(entries)}}}"#.utf8).write(to: root.appending(path: "Local State"))
     }
 
+    func testPickerAcceptsOnlyTheChromeFolder() {
+        let folder = ChromeLocalState.chromeDirectory
+        XCTAssertTrue(ChromeProfileAccess.isChromeDirectory(folder))
+        XCTAssertFalse(ChromeProfileAccess.isChromeDirectory(folder.deletingLastPathComponent()))
+        XCTAssertFalse(ChromeProfileAccess.isChromeDirectory(folder.appending(component: "Profile 1")))
+        XCTAssertFalse(ChromeProfileAccess.isChromeDirectory(root))
+    }
+
     func testResolveAgainAfterProfileMovesAndChangesName() async throws {
         try writeProfiles("""
             "Profile 1": {"name":"Work","user_name":"WORK@example.org","gaia_given_name":"Sam"}

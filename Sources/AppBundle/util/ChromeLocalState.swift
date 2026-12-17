@@ -30,10 +30,11 @@ struct ChromeLocalState: Decodable {
     private let profile: Profiles
 
     enum LookupError: LocalizedError {
-        case unreadable, missing, multiple, invalid, ambiguousLabel
+        case permission, unreadable, missing, multiple, invalid, ambiguousLabel
 
         var errorDescription: String? {
             switch self {
+                case .permission: "Allow Airlock to read the Google Chrome folder or configure directory and label instead."
                 case .unreadable: "Could not read Google Chrome's Local State file."
                 case .missing: "Sign in to a Chrome profile with the configured email address on this Mac."
                 case .multiple: "Multiple Chrome profiles use this email address. Configure directory and label instead."
@@ -43,16 +44,25 @@ struct ChromeLocalState: Decodable {
         }
     }
 
+    static let chromeDirectory = URL.applicationSupportDirectory.appending(path: "Google/Chrome", directoryHint: .isDirectory)
+
     /// Read on demand so Chrome can rename or recreate a profile without an Airlock config reload.
     @concurrent
     static func resolve(
         email: String,
-        root: URL = URL.applicationSupportDirectory.appending(path: "Google/Chrome"),
+        root: URL,
     ) async throws(LookupError) -> ChromeProfile {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let data = try? Data(contentsOf: root.appending(path: "Local State")),
-              let state = try? decoder.decode(Self.self, from: data) else { throw .unreadable }
+        let data: Data
+        do {
+            data = try Data(contentsOf: root.appending(path: "Local State"))
+        } catch CocoaError.fileReadNoPermission {
+            throw .permission
+        } catch {
+            throw .unreadable
+        }
+        guard let state = try? decoder.decode(Self.self, from: data) else { throw .unreadable }
         let entries = state.profile.infoCache
         let matches = entries.filter { $0.value.userName?.caseInsensitiveCompare(email) == .orderedSame }
         guard let (directory, _) = matches.first else { throw .missing }
