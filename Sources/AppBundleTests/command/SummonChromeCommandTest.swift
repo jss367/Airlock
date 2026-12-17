@@ -66,7 +66,7 @@ final class SummonChromeCommandTest: XCTestCase {
             "email = 'work@example.org', label = 'Work'",
             "email = ''", "email = 'work'", "email = 2",
         ] {
-            XCTAssertFalse(parseConfig(prefix + "work = { \\(fields) }").errors.isEmpty, fields)
+            XCTAssertFalse(parseConfig(prefix + "work = { \(fields) }").errors.isEmpty, fields)
         }
     }
 
