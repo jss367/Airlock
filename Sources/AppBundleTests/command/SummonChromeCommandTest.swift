@@ -35,7 +35,7 @@ final class SummonChromeCommandTest: XCTestCase {
         XCTAssertEqual(prefs.profileName(workspace: "2", override: nil), "work")
         XCTAssertEqual(prefs.profileName(workspace: "Other", override: nil), "personal")
         XCTAssertEqual(prefs.profileName(workspace: "Office", override: "personal"), "personal")
-        XCTAssertEqual(prefs.profiles["work"], work)
+        XCTAssertEqual(prefs.profiles["work"], .explicit(work))
         XCTAssertEqual(work.launchArguments, ["--profile-directory=Profile 1", "--new-window", "chrome://newtab/"])
         XCTAssertTrue(configStillReferences(parsed, workspace: "Office"))
         let renamed = parseConfig(renameWorkspaceInConfig(toml, from: "Office", to: "Studio"))
@@ -47,6 +47,27 @@ final class SummonChromeCommandTest: XCTestCase {
         expected.profile = "personal"
         testParseCommandSucc("summon-chrome --profile personal", expected)
         XCTAssertNotNil(parseCommand("summon-chrome --profile").errorOrNil)
+    }
+
+    func testEmailSelectorsCanCoexistWithExplicitProfiles() {
+        let prefix = """
+            [chrome]
+            default = 'home'
+            [chrome.profiles]
+            home = { email = 'Home@example.org' }
+
+            """
+        let (parsed, errors) = parseConfig(prefix + "work = { directory = 'Profile 1', label = 'Work' }")
+        XCTAssertEqual(errors, [])
+        XCTAssertEqual(parsed.chrome.profiles["home"], .email("home@example.org"))
+        for fields in [
+            "email = 'HOME@example.org'",
+            "email = 'work@example.org', directory = 'Profile 1'",
+            "email = 'work@example.org', label = 'Work'",
+            "email = ''", "email = 'work'", "email = 2",
+        ] {
+            XCTAssertFalse(parseConfig(prefix + "work = { \(fields) }").errors.isEmpty, fields)
+        }
     }
 
     func testRejectsUnknownOrAmbiguousProfiles() {
