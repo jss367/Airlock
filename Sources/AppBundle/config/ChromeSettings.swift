@@ -5,6 +5,10 @@ struct ChromeProfile: ConvenienceCopyable, Equatable, Sendable {
     var directory = ""
     var label = ""
 
+    static func validDirectory(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
+    }
+
     func matches(title: String) -> Bool {
         title.hasSuffix(" - Google Chrome - " + label)
     }
@@ -14,9 +18,14 @@ struct ChromeProfile: ConvenienceCopyable, Equatable, Sendable {
     }
 }
 
+enum ChromeProfileSelector: Equatable, Sendable {
+    case email(String)
+    case explicit(ChromeProfile)
+}
+
 struct ChromeSettings: ConvenienceCopyable, Sendable {
     var defaultProfile = ""
-    var profiles: [String: ChromeProfile] = [:]
+    var profiles: [String: ChromeProfileSelector] = [:]
     var workspaces: [String: String] = [:]
 
     func profileName(workspace: String, override: String?) -> String {
@@ -35,22 +44,41 @@ private let profileParser: [String: any ParserProtocol<ChromeProfile>] = [
     "label": Parser(\.label, parseString),
 ]
 
-private func parseChromeProfiles(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: inout [TomlParseError]) -> [String: ChromeProfile] {
+private func parseChromeProfiles(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: inout [TomlParseError]) -> [String: ChromeProfileSelector] {
     guard let table = raw.table else {
         errors.append(.semantic(path, "Expected a table of Chrome profiles"))
         return [:]
     }
-    var profiles: [String: ChromeProfile] = [:]
+    var profiles: [String: ChromeProfileSelector] = [:]
     for (name, value) in table {
         let entry = path + .key(name)
+        if let fields = value.table, let rawEmail = fields["email"] {
+            guard !name.isEmpty, fields.count == 1 else {
+                errors.append(.semantic(entry, "Specify a profile name and use email alone, without directory or label"))
+                continue
+            }
+            guard let email = rawEmail.string?.lowercased(), email.wholeMatch(of: /[^@\s]+@[^@\s]+/) != nil else {
+                errors.append(.semantic(entry + .key("email"), "Expected a Chrome profile email address"))
+                continue
+            }
+            if profiles.values.contains(.email(email)) {
+                errors.append(.semantic(entry, "Each profile needs a distinct email address"))
+            } else {
+                profiles[name] = .email(email)
+            }
+            continue
+        }
         let profile = parseTable(value, ChromeProfile(), profileParser, entry, &errors)
         let directory = profile.directory
-        if name.isEmpty || profile.label.isEmpty || directory.isEmpty || directory.contains("/") || directory == "." || directory == ".." {
+        if name.isEmpty || profile.label.isEmpty || !ChromeProfile.validDirectory(directory) {
             errors.append(.semantic(entry, "Specify a profile name, a window label and a directory name without a path"))
-        } else if profiles.values.contains(where: { $0.label == profile.label || $0.directory == directory }) {
+        } else if profiles.values.contains(where: {
+            guard case .explicit(let other) = $0 else { return false }
+            return other.label == profile.label || other.directory == directory
+        }) {
             errors.append(.semantic(entry, "Each profile needs a distinct window label and directory"))
         } else {
-            profiles[name] = profile
+            profiles[name] = .explicit(profile)
         }
     }
     return profiles

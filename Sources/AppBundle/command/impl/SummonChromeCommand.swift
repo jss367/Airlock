@@ -8,8 +8,19 @@ struct SummonChromeCommand: Command {
     func run(_ env: CmdEnv, _ io: CmdIo) async throws -> Bool {
         let workspace = focus.workspace
         let name = config.chrome.profileName(workspace: workspace.name, override: args.profile)
-        guard let profile = config.chrome.profiles[name] else {
+        guard let selector = config.chrome.profiles[name] else {
             return io.err(name.isEmpty ? "Configure [chrome] before using summon-chrome" : "Unknown Chrome profile '\(name)'")
+        }
+        let profile: ChromeProfile
+        switch selector {
+            case .explicit(let configured):
+                profile = configured
+            case .email(let email):
+                do {
+                    profile = try await ChromeLocalState.resolve(email: email)
+                } catch {
+                    return io.err("Cannot resolve Chrome profile '\(name)'. \(error.localizedDescription)")
+                }
         }
         return try await summonChrome(profile, on: workspace, io: io) {
             let id = KnownBundleId.chrome.rawValue

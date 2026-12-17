@@ -25,8 +25,8 @@ Windows on other workspaces stay put. This command leaves clicked links and ordi
     default = 'personal'
 
 [chrome.profiles]
-    personal = { directory = 'Default', label = 'Personal' }
-    work = { directory = 'Profile 1', label = 'Work' }
+    personal = { email = 'me@example.org' }
+    work = { email = 'me@example.com' }
 
 [chrome.workspaces]
     Office = 'work'
@@ -36,7 +36,15 @@ Windows on other workspaces stay put. This command leaves clicked links and ordi
     option-h = 'summon-chrome --profile personal'
 ----
 
-For each profile, use the final folder name from the profile path at chrome://version as the directory.
+Use the email address signed in to the Chrome profile on each Mac. Signing in to a website alone is insufficient.
+Each time you run the command, Airlock looks up the address in Chrome's local `Local State` file
+and determines the profile directory and window label. The address match ignores case.
+If the file is unreadable, the profile is missing, or multiple profiles match the address or window label,
+the command reports an error and leaves Chrome alone.
+
+You can also specify a directory and label together for an individual profile, including a signed-out one.
+For example, use `personal = { directory = 'Default', label = 'Personal' }` in place of the email entry.
+Use the final folder name from the profile path at chrome://version as the directory.
 The label must exactly match the profile name after " - Google Chrome - " in the window title reported by
 'airlock list-windows --all'. If Chrome omits the label or it changes, Airlock cannot recognize the existing
 window and will open a new one. Give each profile a unique label and directory.
