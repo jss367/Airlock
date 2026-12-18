@@ -25,6 +25,17 @@ final class SummonAppCommandTest: XCTestCase {
         testParseCommandSucc("summon-app \"Spotify\"", expected)
     }
 
+    func testParseBringHereAndRejectConflictingNewWindowFlags() {
+        var expected = SummonAppCmdArgs(rawArgs: [])
+        expected.appName = .initialized("Example App")
+        expected.bringHere = true
+        testParseCommandSucc("summon-app --bring-here \"Example App\"", expected)
+        for flag in ["--new-window", "--new-window-if-absent"] {
+            assertEquals(parseCommand("summon-app --bring-here \(flag) Terminal").errorOrNil,
+                         "ERROR: Conflicting options: --bring-here, \(flag)")
+        }
+    }
+
     func testParseWithNewWindowFlag() {
         var expected = SummonAppCmdArgs(rawArgs: [])
         expected.appName = .initialized("Terminal")

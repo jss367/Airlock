@@ -147,7 +147,7 @@ let subscribe_help_generated = """
     USAGE: subscribe [-h|--help] [--all] [--no-send-initial] [<event>...]
     """
 let summon_app_help_generated = """
-    USAGE: summon-app [-h|--help] [--new-window|--new-window-if-absent] <app-name>
+    USAGE: summon-app [-h|--help] [--bring-here|--new-window|--new-window-if-absent] <app-name>
     """
 let summon_chrome_help_generated = """
     USAGE: summon-chrome [-h|--help] [--profile <profile>]

@@ -232,7 +232,10 @@ func commandSuggestions(modes: [String], workspaces: [String], apps: [String]) -
     result += modes.filter(plain).map { CommandSuggestion(title: "Enter the \($0) mode", command: "mode \($0)") }
     result += workspaces.filter(plain).map { CommandSuggestion(title: "Go to workspace \($0)", command: "workspace \($0)") }
     result += workspaces.filter(plain).map { CommandSuggestion(title: "Move the window to workspace \($0)", command: "move-node-to-workspace \($0)") }
-    result += apps.filter(canRepresentAppName).map { CommandSuggestion(title: "Open \($0)", command: summonAppCommand(appName: $0)) }
+    for app in apps.filter(canRepresentAppName) {
+        result.append(CommandSuggestion(title: "Open \(app)", command: summonAppCommand(appName: app)))
+        result.append(CommandSuggestion(title: "Bring \(app) here", command: summonAppCommand(appName: app, bringHere: true)))
+    }
     result.append(CommandSuggestion(title: "Run a shell command, such as opening a folder", command: "exec-and-forget open ~/Downloads"))
     return result
 }

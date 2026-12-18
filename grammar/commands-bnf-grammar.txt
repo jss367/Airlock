@@ -75,7 +75,7 @@ airlock -h;
 
     | summon-chrome [--profile <profile>]
 
-    | summon-app [--new-window|--new-window-if-absent] <app_name> [--new-window|--new-window-if-absent]
+    | summon-app [--bring-here|--new-window|--new-window-if-absent] <app_name> [--bring-here|--new-window|--new-window-if-absent]
 
     | trigger-binding <binding> --mode <mode_id>
     | trigger-binding --mode <mode_id> <binding>

@@ -122,9 +122,10 @@ func summonAppTomlValue(appName: String) -> String {
 }
 
 /// `summon-app <appName>`, quoted for `splitArgs()`. Requires `canRepresentAppName(appName)`.
-func summonAppCommand(appName: String) -> String {
+func summonAppCommand(appName: String, bringHere: Bool = false) -> String {
     let argQuote = appName.contains("\"") ? "'" : "\""
-    return "summon-app \(argQuote)\(appName)\(argQuote)"
+    let command = bringHere ? "summon-app --bring-here" : "summon-app"
+    return "\(command) \(argQuote)\(appName)\(argQuote)"
 }
 
 // MARK: - Bindings of any mode
