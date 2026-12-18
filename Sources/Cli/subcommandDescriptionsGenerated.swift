@@ -37,7 +37,7 @@ let subcommandDescriptions = [
     ["  send-back", "Return the focused window to its original workspace"],
     ["  split", "Split focused window"],
     ["  subscribe", "Subscribe to Airlock events and receive notifications via socket"],
-    ["  summon-app", "Summon an application to the focused workspace"],
+    ["  summon-app", "Focus an application on a displayed workspace or bring it here"],
     ["  summon-chrome", "Focus or open a Google Chrome profile on the current workspace"],
     ["  summon-workspace", "Move the requested workspace to the focused monitor."],
     ["  swap", "Swaps the focused window with another window."],

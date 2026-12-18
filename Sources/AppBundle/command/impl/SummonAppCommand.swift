@@ -20,39 +20,36 @@ struct SummonAppCommand: Command {
             return true
         }
 
-        return try await Self.activate(installedApp, forceNewIfAbsent: args.newWindowIfAbsent, io: io)
+        let overrideBehavior: AppBehavior? = if args.bringHere { .bring } else if args.newWindowIfAbsent { .newWindow } else { nil }
+        return try await Self.activate(installedApp, overrideBehavior: overrideBehavior, io: io)
     }
 
     @MainActor
-    static func activate(_ installedApp: InstalledAppInfo, forceNewIfAbsent: Bool = false, io: CmdIo) async throws -> Bool {
+    static func activate(_ installedApp: InstalledAppInfo, overrideBehavior: AppBehavior? = nil, io: CmdIo) async throws -> Bool {
         let id = installedApp.bundleIdentifier
-        let rule = id.flatMap { config.appBehavior[$0] }
+        let rule = overrideBehavior ?? id.flatMap { config.appBehavior[$0] }
         let home = id.flatMap { config.appWorkspaces[$0] }
         let target = home.map { Workspace.get(byName: $0) } ?? focus.workspace
-        guard checkWorkspaceCanBeFocused(target, io) else { return false }
         let managedPids: Set<pid_t> = id.map { bundleId in
             Set(MacApp.allAppsMap.values.filter { $0.rawAppBundleId == bundleId }.map(\.pid))
         } ?? []
-        let action = summonAppAction(managedPids: managedPids, newWindowIfAbsent: forceNewIfAbsent || rule == .newWindow || rule == .project, workspace: target)
-        if !forceNewIfAbsent, rule == .project, let folder = target.projectFolder,
-           !target.allLeafWindowsRecursive.contains(where: { managedPids.contains($0.app.pid) })
-        {
-            if target !== focus.workspace { _ = target.focusWorkspace() }
-            _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installedApp.url, configuration: .init())
-            return true
-        }
+        // --bring-here overrides a pin for an existing window. New windows still follow their assignment.
+        let action = summonAppAction(managedPids: managedPids, workspace: overrideBehavior == .bring ? focus.workspace : target,
+                                     behavior: rule, assigned: home != nil)
         switch action {
-            case .summon(let window):
-                if rule == .visit && home == nil {
-                    guard let workspace = window.nodeWorkspace, checkWorkspaceCanBeFocused(workspace, io) else { return false }
-                    return focusSummonedWindow(window)
+            case .summon(let window, let destination):
+                guard checkWorkspaceCanBeFocused(destination, io) else { return false }
+                return summonAppWindow(window, to: destination, io: io)
+            case .open, .openNewWindow:
+                guard checkWorkspaceCanBeFocused(target, io) else { return false }
+                if target !== focus.workspace { _ = target.focusWorkspace() }
+                if rule == .project, let folder = target.projectFolder {
+                    _ = try await NSWorkspace.shared.open([folder], withApplicationAt: installedApp.url, configuration: .init())
+                    return true
                 }
-                return summonAppWindow(window, to: target, io: io)
-            case .openNewWindow:
-                if target !== focus.workspace { _ = target.focusWorkspace() }
-                return try await openNewWindow(appName: installedApp.name, pids: managedPids, on: target, io: io)
-            case .open:
-                if target !== focus.workspace { _ = target.focusWorkspace() }
+                if case .openNewWindow = action {
+                    return try await openNewWindow(appName: installedApp.name, pids: managedPids, on: target, io: io)
+                }
                 openApp(installedApp)
                 return true
         }
@@ -104,8 +101,8 @@ func newWindowMenuTitles(appName: String) -> [String] {
 }
 
 enum SummonAppAction {
-    /// Focus this window, moving it to the current workspace if it is elsewhere
-    case summon(Window)
+    /// Raise the selected window, moving it only if its workspace differs from the destination.
+    case summon(Window, to: Workspace)
     /// Choose New Window from the app's menu bar
     case openNewWindow
     /// Launch the app, or activate it if it is running
@@ -116,13 +113,22 @@ enum SummonAppAction {
 /// them: it may still be launching, or it may not answer Accessibility requests because it hangs. So no managed
 /// process doesn't mean the app isn't running, and `.open` must never start a second copy of it
 @MainActor
-func summonAppAction(managedPids: Set<pid_t>, newWindowIfAbsent: Bool, workspace: Workspace) -> SummonAppAction {
+func summonAppAction(managedPids: Set<pid_t>, workspace: Workspace, behavior: AppBehavior? = nil, assigned: Bool = false) -> SummonAppAction {
     guard !managedPids.isEmpty else { return .open }
     let appWindows = windowsByFocusRecency(Workspace.all.flatMap { $0.allLeafWindowsRecursive.filter { managedPids.contains($0.app.pid) } })
-    let windowOnWorkspace = appWindows.first { $0.nodeWorkspace == workspace }
-    if newWindowIfAbsent && windowOnWorkspace == nil { return .openNewWindow }
-    if let window = windowOnWorkspace ?? appWindows.first { return .summon(window) }
-    return .open
+    if let local = appWindows.first(where: { $0.nodeWorkspace == workspace }) { return .summon(local, to: workspace) }
+    if behavior == .newWindow || behavior == .project { return .openNewWindow }
+    guard let recent = appWindows.first else { return .open }
+    // Visibility belongs to the workspace. A fully covered window still has a place on screen.
+    if !assigned {
+        if behavior == .visit, let source = recent.nodeWorkspace { return .summon(recent, to: source) }
+        if behavior == nil, let visible = appWindows.first(where: { $0.nodeWorkspace?.isVisible == true }),
+           let source = visible.nodeWorkspace
+        {
+            return .summon(visible, to: source)
+        }
+    }
+    return .summon(recent, to: workspace)
 }
 
 /// Existing-window path, separate from app discovery and launching so it can be tested with synthetic windows.

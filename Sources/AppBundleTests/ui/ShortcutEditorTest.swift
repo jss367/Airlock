@@ -190,6 +190,7 @@ final class ShortcutEditorTest: XCTestCase {
         assertTrue(commands.contains("workspace A"))
         assertTrue(commands.contains("move-node-to-workspace 1"))
         assertTrue(commands.contains("summon-app \"Visual Studio Code\""))
+        assertTrue(commands.contains("summon-app --bring-here \"Visual Studio Code\""))
         // Names that would need their own quoting are left out
         XCTAssertFalse(commands.contains { $0.contains("my mode") || $0.contains("two words") || $0.contains("odd") })
     }

@@ -257,13 +257,13 @@ final class SummonAppWindowTest: XCTestCase {
     func testAppWithoutManagedProcessIsOpenedEvenWithNewWindowIfAbsent() {
         // A running app that doesn't answer Accessibility has no managed process. Opening it must activate the
         // running copy, so the action can't be a new window, and the command never starts a second copy for it
-        let action = summonAppAction(managedPids: [], newWindowIfAbsent: true, workspace: focus.workspace)
+        let action = summonAppAction(managedPids: [], workspace: focus.workspace, behavior: .newWindow)
 
         guard case .open = action else { return XCTFail("Expected .open, got \(action)") }
     }
 
     func testManagedAppWithoutWindowsIsOpened() {
-        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: false, workspace: focus.workspace)
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: focus.workspace)
 
         guard case .open = action else { return XCTFail("Expected .open, got \(action)") }
     }
@@ -273,26 +273,128 @@ final class SummonAppWindowTest: XCTestCase {
         _ = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
         let local = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
 
-        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: true, workspace: workspace)
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: workspace, behavior: .newWindow)
 
-        guard case .summon(let window) = action else { return XCTFail("Expected .summon, got \(action)") }
+        guard case .summon(let window, let destination) = action else { return XCTFail("Expected .summon, got \(action)") }
         XCTAssertTrue(window === local)
+        XCTAssertTrue(destination === workspace)
     }
 
-    func testWindowOnOtherWorkspaceIsMovedWithoutNewWindowIfAbsent() {
+    func testCoveredWindowOnDisplayedWorkspaceIsRaisedInPlace() async throws {
+        defer { focusEvents.cancelRefresh() }
+        let here = focus.workspace
+        let right = Workspace.get(byName: "11")
+        let window = TestWindow.new(id: 1, parent: right.rootTilingContainer)
+        let cover = TestWindow.new(id: 2, parent: right, app: .other)
+        XCTAssertTrue(cover.focusWindow())
+        let current = TestWindow.new(id: 3, parent: here, app: .other)
+        XCTAssertTrue(current.focusWindow())
+        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        defer { gcMonitors() }
+        XCTAssertTrue(here.isVisible && right.isVisible)
+
+        try await runLightSession(.hotkeyBinding, .enabled, syncFocusBeforeBody: false) {
+            let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: here)
+            guard case .summon(let selected, let destination) = action else { return XCTFail("Expected a window") }
+            XCTAssertTrue(destination === right)
+            XCTAssertTrue(summonAppWindow(selected, to: destination, io: CmdIo(stdin: .emptyStdin)))
+        }
+
+        XCTAssertTrue(focus.windowOrNil === window)
+        XCTAssertTrue(window.parent === right.rootTilingContainer)
+        XCTAssertNil(window.summonOrigin)
+        XCTAssertEqual(window.raiseCount, 1)
+    }
+
+    func testDefaultPrefersLocalThenMostRecentDisplayedWindowOverNewerHiddenWindow() {
+        let here = focus.workspace
+        let right = Workspace.get(byName: "11")
+        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        defer { gcMonitors() }
+        TestWindow.new(id: 1, parent: right).focusRecency = 1
+        let displayed = TestWindow.new(id: 2, parent: right)
+        displayed.focusRecency = 2
+        TestWindow.new(id: 3, parent: Workspace.get(byName: "hidden")).focusRecency = 3
+
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: here)
+        guard case .summon(let selected, let destination) = action else { return XCTFail("Expected a window") }
+        XCTAssertTrue(selected === displayed)
+        XCTAssertTrue(destination === right)
+
+        let local = TestWindow.new(id: 4, parent: here)
+        let next = summonAppAction(managedPids: [TestApp.shared.pid], workspace: here)
+        guard case .summon(let chosen, let target) = next else { return XCTFail("Expected a window") }
+        XCTAssertTrue(chosen === local)
+        XCTAssertTrue(target === here)
+    }
+
+    func testBringHereMovesWindowFromDisplayedWorkspaceAndRemembersOrigin() {
+        let here = focus.workspace
+        let right = Workspace.get(byName: "11")
+        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        defer { gcMonitors() }
+        let window = TestWindow.new(id: 1, parent: right.rootTilingContainer)
+
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: here, behavior: .bring)
+        guard case .summon(let selected, let destination) = action else { return XCTFail("Expected a window") }
+        XCTAssertTrue(summonAppWindow(selected, to: destination, io: CmdIo(stdin: .emptyStdin)))
+
+        XCTAssertTrue(window.nodeWorkspace === here)
+        XCTAssertTrue(focus.windowOrNil === window)
+        XCTAssertEqual(window.summonOrigin?.workspaceName, right.name)
+    }
+
+    func testExplicitBehaviorAndAssignmentsOverrideDisplayedWorkspacePreference() {
+        let here = focus.workspace
+        let right = Workspace.get(byName: "11")
+        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        defer { gcMonitors() }
+        let window = TestWindow.new(id: 1, parent: right)
+        let pids = Set([TestApp.shared.pid])
+
+        let pinned = summonAppAction(managedPids: pids, workspace: here, assigned: true)
+        guard case .summon(let pinnedWindow, let target) = pinned else { return XCTFail("Expected a window") }
+        XCTAssertTrue(pinnedWindow === window)
+        XCTAssertTrue(target === here)
+
+        for behavior in [AppBehavior.newWindow, .project] {
+            let action = summonAppAction(managedPids: pids, workspace: here, behavior: behavior)
+            guard case .openNewWindow = action else { return XCTFail("Expected a new window") }
+        }
+        let hidden = Workspace.get(byName: "hidden")
+        let recent = TestWindow.new(id: 2, parent: hidden)
+        recent.focusRecency = 1
+        let visit = summonAppAction(managedPids: pids, workspace: here, behavior: .visit)
+        guard case .summon(let selected, let destination) = visit else { return XCTFail("Expected a visit") }
+        XCTAssertTrue(selected === recent)
+        XCTAssertTrue(destination === hidden)
+    }
+
+    func testWindowOnHiddenWorkspaceIsMovedByDefault() {
         let remote = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
 
-        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: false, workspace: focus.workspace)
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: focus.workspace)
 
-        guard case .summon(let window) = action else { return XCTFail("Expected .summon, got \(action)") }
+        guard case .summon(let window, let destination) = action else { return XCTFail("Expected .summon, got \(action)") }
         XCTAssertTrue(window === remote)
+        XCTAssertTrue(destination === focus.workspace)
     }
 
     func testNewWindowIfAbsentOpensNewWindowWhenWindowsAreElsewhere() {
         _ = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
 
-        let action = summonAppAction(managedPids: [TestApp.shared.pid], newWindowIfAbsent: true, workspace: focus.workspace)
+        let action = summonAppAction(managedPids: [TestApp.shared.pid], workspace: focus.workspace, behavior: .newWindow)
 
         guard case .openNewWindow = action else { return XCTFail("Expected .openNewWindow, got \(action)") }
     }
+}
+
+private struct SummonTestMonitor: Monitor {
+    let monitorAppKitNsScreenScreensId = 2
+    let name = "Right"
+    let rect = Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)
+    var visibleRect: Rect { rect }
+    var width: CGFloat { rect.width }
+    var height: CGFloat { rect.height }
+    let isMain = false
 }
