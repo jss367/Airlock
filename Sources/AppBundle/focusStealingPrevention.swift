@@ -211,3 +211,42 @@ extension Workspace {
             .max(by: { $0.focusRecency < $1.focusRecency })
     }
 }
+
+/// Logs what `window`'s app says about its own windows, as an `app-window-state` line. Call it
+/// before asking macOS to focus anything, so the line shows the app's state and not Airlock's answer.
+@MainActor func logAppWindowState(of window: Window, cause: FocusBlockReason) {
+    let app = window.app
+    let (appBundleId, pid, rejectedWindowId) = (app.rawAppBundleId, app.pid, window.windowId)
+    app.captureAxState { state in
+        logEvent(AppWindowStateRecord(
+            cause: cause,
+            appBundleId: appBundleId,
+            pid: pid,
+            rejectedWindowId: rejectedWindowId,
+            appIsActive: state.isActive,
+            appIsHidden: state.isHidden,
+            frontmostAppBundleId: state.frontmostAppBundleId,
+            focusedWindowId: state.focusedWindowId,
+            mainWindowId: state.mainWindowId,
+            captureMs: state.captureMs,
+            windows: state.windows.map { ax in
+                let managed = Window.get(byId: ax.windowId)
+                return AppWindowStateRecord.WindowState(
+                    windowId: ax.windowId,
+                    workspace: managed?.nodeWorkspace?.name,
+                    parked: managed?.isHiddenInCorner,
+                    subrole: ax.subrole,
+                    x: ax.topLeft.map { Int($0.x.rounded()) },
+                    y: ax.topLeft.map { Int($0.y.rounded()) },
+                    width: ax.size.map { Int($0.width.rounded()) },
+                    height: ax.size.map { Int($0.height.rounded()) },
+                    isMain: ax.isMain,
+                    isMinimized: ax.isMinimized,
+                    isFullscreen: ax.isFullscreen,
+                    isModal: ax.isModal,
+                    sheetCount: ax.sheetCount,
+                )
+            },
+        ))
+    }
+}

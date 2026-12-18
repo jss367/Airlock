@@ -258,10 +258,10 @@ enum Ax {
         key: kAXIdentifierAttribute,
         getter: { $0 as? String },
     )
-    // static let modalAttr = ReadableAttrImpl<Bool>(
-    //     key: kAXModalAttribute,
-    //     getter: { $0 as? Bool },
-    // )
+    static let modalAttr = ReadableAttrImpl<Bool>(
+        key: kAXModalAttribute,
+        getter: { $0 as? Bool },
+    )
     static let enabledAttr = ReadableAttrImpl<Bool>(
         key: kAXEnabledAttribute,
         getter: { $0 as? Bool },
@@ -320,10 +320,10 @@ enum Ax {
         key: kAXFocusedWindowAttribute,
         getter: windowOrNil,
     )
-    //static let mainWindowAttr = ReadableAttrImpl<AXUIElement>(
-    //    key: kAXMainWindowAttribute,
-    //    getter: tryGetWindow
-    //)
+    static let mainWindowAttr = ReadableAttrImpl<WindowIdAndAxUiElementMock>(
+        key: kAXMainWindowAttribute,
+        getter: windowOrNil,
+    )
     static let closeButtonAttr = ReadableAttrImpl<any AxUiElementMock>(
         key: kAXCloseButtonAttribute,
         getter: castToAxUiElementMock,
@@ -446,6 +446,11 @@ func pressAxMenuBarItem(app: AXUIElement, titled title: String) -> Bool {
         }
     }
     return false
+}
+
+/// How many sheets are attached to a window. macOS reports a sheet as a direct child of its window.
+func axSheetCount(_ window: AXUIElement) -> Int {
+    axElements(window, kAXChildrenAttribute).count { $0.get(Ax.roleAttr) == kAXSheetRole }
 }
 
 /// Reads an attribute that holds one element or an array of elements.
