@@ -196,9 +196,14 @@ final class MacApp: AbstractApp {
         // (important for apps which are slow at responding even such basic AX requests. E.g. Godot)
         // Beware of the macOS bug: https://github.com/nikitabobko/AeroSpace/issues/101
         // Activating an app alone can leave its only window behind another app.
-        if !raise && (!NSScreen.screensHaveSeparateSpaces || monitors.count == 1) &&
+        let activateOnly = !raise && (!NSScreen.screensHaveSeparateSpaces || monitors.count == 1) &&
             (lastNativeFocusedWindowId == windowId || windowsCount == 1)
-        {
+        logEvent(NativeFocusRequestedRecord(
+            windowId: windowId,
+            appBundleId: rawAppBundleId,
+            action: activateOnly ? "activate-app" : "raise-window",
+        ))
+        if activateOnly {
             nsApp.activate(options: [])
         } else {
             MacApp.focusJob = withWindowAsync(windowId) { [nsApp] window, job in

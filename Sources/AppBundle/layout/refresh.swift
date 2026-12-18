@@ -172,10 +172,20 @@ private func refresh() async throws {
     Workspace.garbageCollectUnusedWorkspaces()
 }
 
-func refreshObs(_: AXObserver, _: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
+func refreshObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
     let notif = notif as String
+    var pid: pid_t = 0
+    let hasPid = AXUIElementGetPid(ax, &pid) == .success
+    // A destroyed element has no window to ask about
+    let windowId = notif == kAXUIElementDestroyedNotification as String ? nil : ax.containingWindowId()
     Task { @MainActor in
         if !sessionCoordinator.isEnabled { return }
+        logEvent(AxNotificationRecord(
+            notification: notif,
+            appBundleId: hasPid ? MacApp.allAppsMap[pid]?.rawAppBundleId : nil,
+            pid: hasPid ? pid : nil,
+            windowId: windowId,
+        ))
         scheduleRefreshSession(.ax(notif))
     }
 }
@@ -238,17 +248,26 @@ func layoutWorkspaces(admissionCheck: @MainActor @escaping () async throws -> Vo
     // to reduce flicker, first unhide visible workspaces, then hide invisible ones
     for monitor in monitors {
         let workspace = monitor.activeWorkspace
+        // A cancelled pass still logs the windows it got to
+        var unparked: [UInt32] = []
+        defer { if !unparked.isEmpty { logEvent(WindowsParkedRecord.unparked(workspace: workspace.name, windowIds: unparked)) } }
         for window in workspace.allLeafWindowsRecursive {
             try await admissionCheck()
+            let wasParked = window.isHiddenInCorner
             window.unhideFromCorner()
+            if wasParked && !window.isHiddenInCorner { unparked.append(window.windowId) }
         }
         try await workspace.layoutWorkspace(admissionCheck: admissionCheck)
     }
     for workspace in Workspace.all where !workspace.isVisible {
         let corner = monitorToOptimalHideCorner[workspace.workspaceMonitor.rect.topLeftCorner] ?? .bottomRightCorner
+        var parked: [UInt32] = []
+        defer { if !parked.isEmpty { logEvent(WindowsParkedRecord.parked(workspace: workspace.name, windowIds: parked)) } }
         for window in workspace.allLeafWindowsRecursive {
             try await admissionCheck()
+            let wasParked = window.isHiddenInCorner
             try await window.hideInCorner(corner, admissionCheck: admissionCheck)
+            if !wasParked && window.isHiddenInCorner { parked.append(window.windowId) }
         }
     }
 }

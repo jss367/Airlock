@@ -69,6 +69,7 @@ final class EventLogCallSiteTest: XCTestCase {
     func testCrossWorkspaceBlockNamesBothWindowsAndTheRestoreTarget() throws {
         _ = updateFocusCache(otherWorkspace)
         let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertEqual(block["reason"] as? String, "prevent-focus-stealing")
         XCTAssertEqual(block["mode"] as? String, "cross-workspace")
         XCTAssertEqual(block["rejectedWindowId"] as? Int, 3)
         XCTAssertEqual(block["rejectedAppBundleId"] as? String, "dev.airlock.other-test-app")
@@ -79,6 +80,43 @@ final class EventLogCallSiteTest: XCTestCase {
         XCTAssertEqual(block["restoreTargetWindowId"] as? Int, 1)
         XCTAssertNil(block["title"])
         XCTAssertNil(block["graceActive"])
+    }
+
+    /// The mode alone doesn't explain this block: `off` blocks nothing
+    func testRefusedWorkspaceLoopHopSaysSoAndKeepsTheMode() throws {
+        config.preventFocusStealing = .off
+        let elsewhere = TestWindow.new(id: 4, parent: Workspace.get(byName: "third").rootTilingContainer)
+        _ = updateFocusCache(elsewhere)
+        let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertEqual(block["reason"] as? String, "workspace-loop")
+        XCTAssertEqual(block["mode"] as? String, "off")
+        XCTAssertEqual(block["rejectedWindowId"] as? Int, 4)
+        XCTAssertEqual(block["rejectedWorkspace"] as? String, "third")
+        XCTAssertEqual(block["previousWindowId"] as? Int, 1)
+        XCTAssertEqual(block["restoreAction"] as? String, "window")
+        XCTAssertEqual(block["restoreTargetWindowId"] as? Int, 1)
+    }
+
+    /// One line per workspace whose windows actually moved, and none for a layout pass that moved nothing
+    func testWorkspaceSwitchLogsTheWindowsItParksAndUnparks() async throws {
+        for window in Workspace.all.flatMap(\.allLeafWindowsRecursive) {
+            (window as! TestWindow).remembersParkingForTests = true
+        }
+        try await layoutWorkspaces()
+        try await layoutWorkspaces()
+        var parked = flushedRecords("windows-parked")
+        XCTAssertEqual(parked.map { $0["workspace"] as? String }, ["other"])
+        XCTAssertEqual(parked.first?["windowIds"] as? [Int], [3])
+        XCTAssertEqual(fixture.records("windows-unparked").count, 0)
+
+        check(Workspace.get(byName: "other").focusWorkspace())
+        try await layoutWorkspaces()
+        parked = flushedRecords("windows-parked")
+        XCTAssertEqual(parked.map { $0["workspace"] as? String }, ["other", "focused"])
+        XCTAssertEqual(parked.last?["windowIds"] as? [Int], [1, 2])
+        let unparked = try XCTUnwrap(fixture.records("windows-unparked").singleOrNil())
+        XCTAssertEqual(unparked["workspace"] as? String, "other")
+        XCTAssertEqual(unparked["windowIds"] as? [Int], [3])
     }
 
     /// The previous window is hidden, so focus goes to a shown one: three different windows

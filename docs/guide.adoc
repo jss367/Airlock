@@ -791,6 +791,13 @@ window during which focus may move anywhere. For clicks, the window opens as soo
 any mouse button and opens again when you release the left button, so clicking another
 workspace's window moves focus there.
 
+One change is refused in every mode, `off` and the grace window included. Right after focus moves to
+an app's window, the app can report another of its windows, on a hidden workspace, as focused.
+Following that report switches workspaces, and the app can answer with yet another window, several
+times a second. For 750 ms after focus moves to a window, Airlock keeps focus there when the same app
+reports one of its windows on a hidden workspace. Your next hotkey, command, or mouse press ends
+that early.
+
 [source,toml]
 ----
 prevent-focus-stealing = 'cross-workspace'

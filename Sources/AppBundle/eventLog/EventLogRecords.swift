@@ -8,12 +8,23 @@ struct EventLogRecord: Sendable {
     let payload: any Encodable & Sendable
 }
 
-/// `prevent-focus-stealing` refused a window that macOS made key. Records Airlock's decision: which
-/// window asked, which window held focus, and where Airlock asked macOS to put focus instead. It does
-/// not show that macOS obeyed. Another block for the same window means macOS made it key again.
+/// Why Airlock refused a window that macOS made key
+enum FocusBlockReason: String, Encodable, Sendable {
+    /// The configured `prevent-focus-stealing` mode refused it
+    case preventFocusStealing = "prevent-focus-stealing"
+    /// The app that just got focus reported another of its windows, on a hidden workspace. Refused in
+    /// every mode, see `isWorkspaceLoopHop`
+    case workspaceLoop = "workspace-loop"
+}
+
+/// Airlock refused a window that macOS made key. Records Airlock's decision: why, which window asked,
+/// which window held focus, and where Airlock asked macOS to put focus instead. It does not show that
+/// macOS obeyed. Another block for the same window means macOS made it key again.
 struct FocusBlockedRecord: Encodable, Sendable {
     // periphery:ignore - serialized to JSON
     private(set) var _event = "focus-blocked"
+    // periphery:ignore - serialized to JSON
+    let reason: FocusBlockReason
     // periphery:ignore - serialized to JSON
     let mode: String
     // periphery:ignore - serialized to JSON
@@ -37,6 +48,58 @@ struct FocusBlockedRecord: Encodable, Sendable {
     let restoreTargetWindowId: UInt32?
     // periphery:ignore - serialized to JSON
     let restoreTargetAppBundleId: String?
+}
+
+/// A workspace switch made Airlock move windows. `windows-parked` lists the windows of a workspace
+/// that got hidden, which Airlock moved into a screen corner. `windows-unparked` lists the windows of
+/// a workspace that got shown, which Airlock moved back. An app can answer either move by reporting
+/// a different focused window, so these lines say which of its windows Airlock had just touched.
+struct WindowsParkedRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    let _event: String
+    // periphery:ignore - serialized to JSON
+    let workspace: String
+    // periphery:ignore - serialized to JSON
+    let windowIds: [UInt32]
+
+    static func parked(workspace: String, windowIds: [UInt32]) -> WindowsParkedRecord {
+        WindowsParkedRecord(_event: "windows-parked", workspace: workspace, windowIds: windowIds)
+    }
+    static func unparked(workspace: String, windowIds: [UInt32]) -> WindowsParkedRecord {
+        WindowsParkedRecord(_event: "windows-unparked", workspace: workspace, windowIds: windowIds)
+    }
+}
+
+/// Airlock asked macOS to focus a window. `action` is `raise-window` (make the window main, raise it,
+/// then activate its app) or `activate-app` (activate the app only, because macOS last reported this
+/// window as the app's focused one). A focus change with no such line shortly before it was not
+/// Airlock's request.
+struct NativeFocusRequestedRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "native-focus-requested"
+    // periphery:ignore - serialized to JSON
+    let windowId: UInt32
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    // periphery:ignore - serialized to JSON
+    let action: String
+}
+
+/// An app told Airlock that a window was created, destroyed, minimized, restored, or became the app's
+/// focused window. Written when the notification arrives, so it is there even when the refresh it
+/// starts is replaced by a later one or finds nothing changed. Moves and resizes are not logged.
+struct AxNotificationRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "ax-notification"
+    // periphery:ignore - serialized to JSON
+    let notification: String
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    // periphery:ignore - serialized to JSON
+    let pid: Int32?
+    /// The window the notification is about. Absent for a destroyed window, which no longer has an id
+    // periphery:ignore - serialized to JSON
+    let windowId: UInt32?
 }
 
 /// macOS activated an app. Only the user-initiated grace window admits a focus change, so an
