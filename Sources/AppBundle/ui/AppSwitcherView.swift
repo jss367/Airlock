@@ -425,7 +425,7 @@ private struct KeyHintFooter: View {
                                 .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.quaternary))
                         }
                     }
-                    Text(hint.title == "Toggle scope" ? (scope == .all ? "Local apps" : "All apps") : hint.title)
+                    Text(hint.title == "Toggle scope" ? (scope != .all ? "All apps" : appSwitcherLocalScope == .visible ? "Visible apps" : "Local apps") : hint.title)
                         .font(.system(size: layout.fontSize(12)))
                 }
                 .fixedSize()

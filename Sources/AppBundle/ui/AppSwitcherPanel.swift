@@ -274,13 +274,21 @@ func groupedPreservingOrder<Item, Key: Hashable>(_ items: [Item], by key: (Item)
 }
 
 /// The windows the app switching keys cycle through, in tree order. With `workspace`, the shared
-/// workspaces follow the focused one. With `all`, workspaces come in the order the menu bar lists them
+/// workspaces follow the focused one. With `visible` and `all`, workspaces come in the order the menu bar lists them
 @MainActor
 func appSwitchingWindows(scope: AppSwitchingScope, focusedWorkspace: Workspace) -> [Window] {
     switch scope {
         case .workspace: workspacesWithinReach(of: focusedWorkspace).flatMap(\.allLeafWindowsRecursive)
+        case .visible: workspacesForUi().filter { $0.isVisible || $0.isShared }.flatMap(\.allLeafWindowsRecursive)
         case .all: workspacesForUi().flatMap(\.allLeafWindowsRecursive)
     }
+}
+
+/// The scope the switcher's toggle key flips to from `all`: the configured scope, or `workspace`
+/// when the configured scope is `all` itself
+@MainActor
+var appSwitcherLocalScope: AppSwitchingScope {
+    config.activeAppSwitchingScope == .all ? .workspace : config.activeAppSwitchingScope
 }
 
 /// `windows` sorted most recently focused first. Never-focused windows come last, in their given order
@@ -470,7 +478,7 @@ private final class AppSwitcherPanel: NSPanelHud {
     }
 
     private func toggleScope() {
-        let next: AppSwitchingScope = scope == .all ? .workspace : .all
+        let next: AppSwitchingScope = scope == .all ? appSwitcherLocalScope : .all
         let groups = buildAppGroups(order: order, scope: next)
         guard !groups.isEmpty else { return }
         scope = next

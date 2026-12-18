@@ -245,6 +245,7 @@ extension AppSwitchingScope {
     var menuTitle: String {
         switch self {
             case .workspace: "Current workspace"
+            case .visible: "Visible workspaces"
             case .all: "All workspaces"
         }
     }
