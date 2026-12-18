@@ -65,7 +65,21 @@ final class TestWindow: Window, CustomStringConvertible {
         }
     }
 
-    override var isHiddenInCorner: Bool { false }
+    /// Opt in to remember being parked, the way a real window does. Off by default, because most
+    /// tests lay windows out without caring where the hidden ones went
+    var remembersParkingForTests = false
+    private var isParkedForTests = false
+    override var isHiddenInCorner: Bool { isParkedForTests }
+
+    @MainActor
+    override func hideInCorner(_ corner: OptimalHideCorner, admissionCheck: @MainActor () async throws -> Void = {}) async throws {
+        if remembersParkingForTests { isParkedForTests = true }
+    }
+
+    @MainActor
+    override func unhideFromCorner(restoreTilingPosition: Bool = false) {
+        isParkedForTests = false
+    }
 
     var isMacosFullscreenForTests = false
     @MainActor override var isMacosFullscreen: Bool { get async throws { isMacosFullscreenForTests } }

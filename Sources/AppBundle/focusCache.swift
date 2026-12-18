@@ -35,7 +35,12 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
     }
     var syncedFromMacOs = false
     if nativeFocused?.windowId != focusEvents.lastKnownNativeFocusedWindowId {
-        if shouldAllowFocusChange(to: nativeFocused) {
+        let isAllowed = shouldAllowFocusChange(to: nativeFocused)
+        // Refuses only a change Airlock was about to follow: in `off` mode, or inside the grace
+        // window of the other modes. What those modes block on their own stays an ordinary block.
+        // A refused hop is recorded below like any block, so those modes still let the user go to it
+        let isLoopHop = isAllowed && isWorkspaceLoopHop(to: nativeFocused)
+        if isAllowed && !isLoopHop {
             syncedFromMacOs = true
             _ = nativeFocused?.focusWindow()
             focusEvents.lastKnownNativeFocusedWindowId = nativeFocused?.windowId
@@ -46,14 +51,15 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             var restoreAction = "none"
             var restoreTarget: Window? = nil
             // Ask once per blocked change, so a Return press can't also pull a later, unrelated steal
-            let launchedByUser = consumeLaunchKeyPress()
+            // A loop hop is the app's doing, so it must not spend the press either
+            let launchedByUser = !isLoopHop && consumeLaunchKeyPress()
             let bundleId = nativeFocused?.app.rawAppBundleId
             let rule = bundleId.flatMap { config.appBehavior[$0] }
             let home = bundleId.flatMap { config.appWorkspaces[$0] }
             // A global Return press doesn't identify the app the user meant to launch.
             // Only explicit Airlock actions may visit a workspace or open a window or folder.
             let canPull = launchedByUser && home == nil && (rule == nil || rule == .bring)
-            if let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
+            if !isLoopHop, let nativeFocused, let sameAppWindow = sameAppWindowWithinReach(of: nativeFocused) {
                 // The app was activated, and macOS picked its window on another workspace. Give the
                 // activation the app's window on this workspace instead
                 _ = sameAppWindow.focusWindow()
@@ -98,6 +104,7 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             }
             if let nativeFocused {
                 logEvent(FocusBlockedRecord(
+                    reason: isLoopHop ? .workspaceLoop : .preventFocusStealing,
                     mode: config.activePreventFocusStealing.rawValue,
                     trigger: refreshSessionEvent?.trigger,
                     rejectedWindowId: nativeFocused.windowId,
@@ -111,6 +118,8 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
                     restoreTargetAppBundleId: restoreTarget?.app.rawAppBundleId,
                 ))
             }
+            // A run of reports stays refused until the app goes quiet
+            if let nativeFocused, isLoopHop { extendFocusSettling(for: nativeFocused) }
             // Blocked, not dropped: the window keeps asking until the user goes to it
             if let nativeFocused {
                 focusAttention.record(nativeFocused)

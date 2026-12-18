@@ -52,4 +52,27 @@ final class FocusGraceClockTest: XCTestCase {
         state.reset()
         XCTAssertFalse(state.consumeLaunchKeyPress())
     }
+
+    func testFocusSettlesForOneAppUntilItsDeadlineOrAClear() {
+        var now = ContinuousClock().now
+        let state = FocusStealingPreventionState(now: { now })
+        XCTAssertFalse(state.isFocusSettling(appPid: 7))
+        state.markFocusSettling(appPid: 7)
+        XCTAssertFalse(state.isFocusSettling(appPid: 8))
+        now = now.advanced(by: .milliseconds(749))
+        XCTAssertTrue(state.isFocusSettling(appPid: 7))
+        now = now.advanced(by: .milliseconds(1))
+        XCTAssertFalse(state.isFocusSettling(appPid: 7))
+        // Marking again, as a refused report does, starts the 750 ms over
+        state.markFocusSettling(appPid: 7)
+        now = now.advanced(by: .milliseconds(500))
+        state.markFocusSettling(appPid: 7)
+        now = now.advanced(by: .milliseconds(749))
+        XCTAssertTrue(state.isFocusSettling(appPid: 7))
+        state.clearFocusSettling()
+        XCTAssertFalse(state.isFocusSettling(appPid: 7))
+        state.markFocusSettling(appPid: 7)
+        state.reset()
+        XCTAssertFalse(state.isFocusSettling(appPid: 7))
+    }
 }

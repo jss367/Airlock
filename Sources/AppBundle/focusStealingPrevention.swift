@@ -2,15 +2,16 @@ import AppKit
 import Common
 import Foundation
 
-/// Owns the three independent windows that follow a user action or an app activation. A monotonic
-/// clock keeps wall-clock adjustments from extending or truncating them; tests can advance time
-/// without sleeping.
+/// Owns the four independent windows that follow a user action, an app activation, or a focus move.
+/// A monotonic clock keeps wall-clock adjustments from extending or truncating them; tests can
+/// advance time without sleeping.
 @MainActor
 final class FocusStealingPreventionState {
     private let now: () -> ContinuousClock.Instant
     private var userInitiatedDeadline: ContinuousClock.Instant?
     private var appActivationDeadline: ContinuousClock.Instant?
     private var launchKeyDeadline: ContinuousClock.Instant?
+    private var settlingApp: (pid: Int32, deadline: ContinuousClock.Instant)?
 
     init(now: @escaping () -> ContinuousClock.Instant = { ContinuousClock().now }) {
         self.now = now
@@ -28,6 +29,19 @@ final class FocusStealingPreventionState {
         launchKeyDeadline = now().advanced(by: .seconds(1))
     }
 
+    /// Focus moved to a window of this app, or the app tried to move it again while it was settling.
+    func markFocusSettling(appPid: Int32) {
+        settlingApp = (appPid, now().advanced(by: .milliseconds(750)))
+    }
+
+    func clearFocusSettling() {
+        settlingApp = nil
+    }
+
+    func isFocusSettling(appPid: Int32) -> Bool {
+        settlingApp.map { $0.pid == appPid && now() < $0.deadline } ?? false
+    }
+
     var isUserInitiatedFocusChange: Bool { userInitiatedDeadline.map { now() < $0 } ?? false }
     var hadRecentAppActivation: Bool { appActivationDeadline.map { now() < $0 } ?? false }
 
@@ -42,6 +56,7 @@ final class FocusStealingPreventionState {
         userInitiatedDeadline = nil
         appActivationDeadline = nil
         launchKeyDeadline = nil
+        settlingApp = nil
     }
 }
 
@@ -51,6 +66,10 @@ final class FocusStealingPreventionState {
 @MainActor func markUserInitiatedFocusChange(source: GraceSource) {
     raycastAppLaunches.reset()
     focusStealingPrevention.markUserInitiatedFocusChange()
+    // A new user action admits the next change, even to a window `isWorkspaceLoopHop` would refuse.
+    // Releasing the button is the end of the click that pressing it started, and a click on a window
+    // moves focus between the two, so mouse-up must not undo that move's protection
+    if source != .mouseUp { focusStealingPrevention.clearFocusSettling() }
     logEvent(GraceOpenedRecord(source: source))
 }
 @MainActor var isUserInitiatedFocusChange: Bool { focusStealingPrevention.isUserInitiatedFocusChange }
@@ -68,6 +87,42 @@ final class FocusStealingPreventionState {
     logEvent(LaunchKeyPressedRecord(sourceAppBundleId: sourceAppBundleId, capture: capture))
 }
 @MainActor func consumeLaunchKeyPress() -> Bool { focusStealingPrevention.consumeLaunchKeyPress() }
+
+/// Called for every focus move, whoever made it. For 750 ms, or until the next user action, the app
+/// whose window got focus can't pull focus to one of its windows on a hidden workspace, see
+/// `isWorkspaceLoopHop`.
+@MainActor func noteFocusMoved(to window: Window?) {
+    if let window {
+        focusStealingPrevention.markFocusSettling(appPid: window.app.pid)
+    } else {
+        focusStealingPrevention.clearFocusSettling()
+    }
+}
+
+/// Whether macOS reporting `newWindow` as focused is an app bouncing focus between its own windows
+/// on different workspaces, which Airlock must not follow in any mode.
+///
+/// An app has one focused window. Right after focus moves to one of an app's windows, the app can
+/// report another of its windows instead. Following that report switches workspaces, which parks
+/// and unparks the app's windows, and the app answers with yet another window. Seen with Chrome
+/// windows on five workspaces of one monitor: a click on one, and later a hotkey to another
+/// workspace, each started about four workspace switches a second. With `prevent-focus-stealing`
+/// off that ran until another app was activated. In the other modes it would run until the grace
+/// window of the click or hotkey closed.
+///
+/// Only a window on a hidden workspace is refused, and only until the next user action. The user
+/// can't click a parked window, so without a new action the report is the app's own.
+@MainActor func isWorkspaceLoopHop(to newWindow: Window?) -> Bool {
+    guard config.enableWindowManagement, !isStartup else { return false }
+    guard let newWindow, let newWorkspace = newWindow.nodeWorkspace else { return false }
+    guard focusStealingPrevention.isFocusSettling(appPid: newWindow.app.pid) else { return false }
+    return !newWorkspace.isVisible && !workspacesWithinReach(of: focus.workspace).contains(newWorkspace)
+}
+
+/// A refused hop keeps the app settling, so a run of reports stays refused until the app goes quiet.
+@MainActor func extendFocusSettling(for window: Window) {
+    focusStealingPrevention.markFocusSettling(appPid: window.app.pid)
+}
 
 /// Return and keypad Enter. A held key repeats, and the repeats say nothing new about intent.
 func isLaunchKeyPress(keyCode: UInt16, isRepeat: Bool) -> Bool {

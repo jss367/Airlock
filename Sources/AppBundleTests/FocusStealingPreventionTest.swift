@@ -111,6 +111,74 @@ final class FocusStealingPreventionTest: XCTestCase {
         assertTrue(TestApp.shared.focusedWindow === current)
     }
 
+    /// Window 1 just got focus, and its app reports its window on a hidden workspace instead. Following
+    /// that is how Chrome made Airlock flip between workspaces several times a second.
+    func testAppCantBounceFocusToItsWindowOnAHiddenWorkspace() {
+        config.preventFocusStealing = .off
+        let elsewhere = sameAppWindowOnAHiddenWorkspace()
+        elsewhere.nativeFocus()
+        assertEquals(updateFocusCache(elsewhere), false)
+        assertTrue(focus.windowOrNil === current)
+        assertEquals(focus.workspace.name, "focused")
+        assertTrue(TestApp.shared.focusedWindow === current)
+    }
+
+    /// A hotkey opens the grace window and then moves focus itself. The app's answer arrives inside
+    /// the grace window, and it is still the app's answer, not the user's.
+    func testBounceAfterAHotkeyMovedFocusIsRefusedInsideTheGraceWindow() {
+        markUserInitiatedFocusChange(source: .hotkey)
+        check(sameWorkspace.focusWindow())
+        let elsewhere = sameAppWindowOnAHiddenWorkspace()
+        assertEquals(updateFocusCache(elsewhere), false)
+        assertTrue(focus.windowOrNil === sameWorkspace)
+        assertTrue(TestApp.shared.focusedWindow === sameWorkspace)
+    }
+
+    /// The user gets to the app's other window with a new action, such as a Dock click.
+    func testUserActionAfterTheFocusMoveAdmitsTheAppsOtherWindow() {
+        config.preventFocusStealing = .off
+        let elsewhere = sameAppWindowOnAHiddenWorkspace()
+        markUserInitiatedFocusChange(source: .mouseDown)
+        assertTrue(updateFocusCache(elsewhere))
+        assertEquals(focus.workspace.name, "third")
+    }
+
+    /// A click on a window moves focus between pressing and releasing the button, so the release
+    /// can't count as a new action.
+    func testMouseUpDoesNotAdmitTheAppsOtherWindow() {
+        config.preventFocusStealing = .off
+        let elsewhere = sameAppWindowOnAHiddenWorkspace()
+        markUserInitiatedFocusChange(source: .mouseUp)
+        assertEquals(updateFocusCache(elsewhere), false)
+        assertEquals(focus.workspace.name, "focused")
+    }
+
+    /// The second half of the loop: Airlock followed the app to another workspace, and the app
+    /// answers with the window it came from.
+    func testAppCantBounceBackAfterAirlockFollowedIt() {
+        config.preventFocusStealing = .off
+        let elsewhere = sameAppWindowOnAHiddenWorkspace()
+        markUserInitiatedFocusChange(source: .mouseDown)
+        assertTrue(updateFocusCache(elsewhere))
+        current.nativeFocus()
+        assertEquals(updateFocusCache(current), false)
+        assertEquals(focus.workspace.name, "third")
+        assertTrue(TestApp.shared.focusedWindow === elsewhere)
+    }
+
+    /// A refused window is deferred like any blocked one, so the user can still go to it. `off` mode
+    /// defers nothing, so this is the grace window of a mode that does.
+    func testRefusedBounceIsRecordedForFocusAttention() {
+        markUserInitiatedFocusChange(source: .hotkey)
+        check(sameWorkspace.focusWindow())
+        assertEquals(updateFocusCache(sameAppWindowOnAHiddenWorkspace()), false)
+        assertEquals(focusAttention.pending.map(\.windowId), [4])
+    }
+
+    private func sameAppWindowOnAHiddenWorkspace() -> Window {
+        TestWindow.new(id: 4, parent: Workspace.get(byName: "third").rootTilingContainer)
+    }
+
     func testOffModeFollowsMacOs() {
         config.preventFocusStealing = .off
         assertTrue(updateFocusCache(otherWorkspace))
