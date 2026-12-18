@@ -582,7 +582,7 @@ func parsePreventFocusStealing(_ raw: TOMLValueConvertible, _ backtrace: TomlBac
 func parseAppSwitchingScope(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<AppSwitchingScope> {
     parseString(raw, backtrace).flatMap {
         AppSwitchingScope(rawValue: $0)
-            .orFailure(.semantic(backtrace, "Can't parse app-switching-scope '\($0)'. Expected: workspace|all"))
+            .orFailure(.semantic(backtrace, "Can't parse app-switching-scope '\($0)'. Expected: workspace|visible|all"))
     }
 }
 

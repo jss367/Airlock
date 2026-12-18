@@ -29,6 +29,16 @@ final class MultiMonitorConfigTest: XCTestCase {
         assertEquals(config.appSwitchingScope(monitorCount: 3), .all)
     }
 
+    func testVisibleScopeParses() {
+        let (config, errors) = parseConfig("""
+            [multi-monitor]
+                app-switching-scope = 'visible'
+            """)
+        assertEquals(errors.descriptions, [])
+        assertEquals(config.appSwitchingScope(monitorCount: 1), .workspace)
+        assertEquals(config.appSwitchingScope(monitorCount: 2), .visible)
+    }
+
     func testUnsetMultiMonitorValueKeepsTheTopLevelValue() {
         let (config, errors) = parseConfig("""
             prevent-focus-stealing = 'always'

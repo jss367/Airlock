@@ -103,6 +103,8 @@ enum PreventFocusStealingMode: String, CaseIterable {
 enum AppSwitchingScope: String, CaseIterable, Sendable {
     /// The focused workspace and the `shared-workspaces` (default)
     case workspace
+    /// The workspaces shown on a monitor and the `shared-workspaces`
+    case visible
     /// Every workspace. Picking a window on another workspace switches to that workspace
     case all
 }

@@ -55,6 +55,7 @@ enable-workspace-app-switching = true
 
 # Which windows the app switching keys cycle through. One of:
 #   'workspace' - the focused workspace and the shared-workspaces (default)
+#   'visible'   - the workspaces shown on a monitor and the shared-workspaces
 #   'all'       - every workspace. Picking a window on another workspace switches there
 app-switching-scope = 'workspace'
 

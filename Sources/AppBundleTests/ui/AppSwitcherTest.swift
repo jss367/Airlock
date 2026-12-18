@@ -61,6 +61,29 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(appSwitchingWindows(scope: .workspace, focusedWorkspace: chat).map(\.windowId), [1, 3])
     }
 
+    func testVisibleScopeCoversShownAndSharedWorkspaces() {
+        config.sharedWorkspaces = ["chat"]
+        let a = Workspace.get(byName: "a")
+        let hidden = Workspace.get(byName: "hidden")
+        let chat = Workspace.get(byName: "chat")
+        let w1 = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        TestWindow.new(id: 2, parent: hidden.rootTilingContainer)
+        TestWindow.new(id: 3, parent: chat.rootTilingContainer)
+        assertTrue(w1.focusWindow())
+
+        assertTrue(a.isVisible)
+        assertEquals(hidden.isVisible, false)
+        assertEquals(appSwitchingWindows(scope: .visible, focusedWorkspace: a).map(\.windowId), [1, 3])
+    }
+
+    func testToggleKeyGoesBackToTheConfiguredLocalScope() {
+        assertEquals(appSwitcherLocalScope, .workspace)
+        config.appSwitchingScope = .visible
+        assertEquals(appSwitcherLocalScope, .visible)
+        config.appSwitchingScope = .all
+        assertEquals(appSwitcherLocalScope, .workspace)
+    }
+
     func testVisibleWorkspacesStandInBeforeAnyUnsharedWorkspaceWasFocused() {
         let shown = focus.workspace
         shown.focusRecency = 0 // As if Airlock had started with the shared workspace focused

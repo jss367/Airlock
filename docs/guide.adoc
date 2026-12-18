@@ -60,6 +60,7 @@ Airlock also blocks attempts by apps on other workspaces to steal focus. A block
 The `app-switching-scope` key sets which windows `cmd-tab` and `cmd-backtick` cycle through:
 
 * `workspace` -- the windows of the focused workspace and of the <<shared-workspaces,shared workspaces>> (default)
+* `visible` -- the windows of every workspace shown on a monitor and of the shared workspaces. With several monitors, this moves between the monitors without reaching hidden workspaces.
 * `all` -- the windows of every workspace. Picking a window on another workspace switches to that workspace.
 
 [source,toml]

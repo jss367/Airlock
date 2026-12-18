@@ -78,7 +78,7 @@ In this mode, `--boundaries` must be `workspace` (the default) and `--boundaries
 
 (app-next|app-prev|same-app-next|same-app-prev)::
 Cycle focus between applications or between windows of the same application.
-By default these stay within the current workspace and the xref:guide.adoc#shared-workspaces[shared workspaces]. With `app-switching-scope = 'all'` they cover every workspace, and focusing a window on another workspace switches to that workspace.
+By default these stay within the current workspace and the xref:guide.adoc#shared-workspaces[shared workspaces]. With `app-switching-scope = 'visible'` they cover the workspaces shown on a monitor and the shared workspaces. With `app-switching-scope = 'all'` they cover every workspace, and focusing a window on another workspace switches to that workspace.
 See xref:guide.adoc#app-switching-scope[App switching scope].
 +
 When a binding that holds `cmd` runs `app-next` or `app-prev`, a switcher opens and stays up until `cmd` is released.
@@ -90,7 +90,7 @@ Press Space or A to toggle between all workspaces and the configured local group
 A footer in the switcher lists these keys.
 Moving the pointer over an application or window selects it, and clicking switches to it.
 Without `cmd` held (for example from the CLI), the command switches right away and steps through applications in workspace tree order.
-With `app-switching-scope = 'all'`, workspaces come in the order the menu bar lists them.
+With `app-switching-scope = 'visible'` or `'all'`, workspaces come in the order the menu bar lists them.
 
 // end::body[]
 

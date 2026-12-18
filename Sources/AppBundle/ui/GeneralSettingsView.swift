@@ -121,7 +121,7 @@ struct GeneralSettingsPane: View {
     private var appSwitchingScopeRow: some View {
         SettingsRow(
             title: "App switching scope",
-            summary: "Which windows ⌘Tab and ⌘` cycle through. Current workspace also covers the workspaces listed in shared-workspaces. With All workspaces, picking a window on another workspace switches to that workspace.",
+            summary: "Which windows ⌘Tab and ⌘` cycle through. Current workspace and Visible workspaces (the ones shown on a monitor) also cover the workspaces listed in shared-workspaces. With All workspaces, picking a window on another workspace switches to that workspace.",
             disabledReason: unmetReason(.workspaceAppSwitching, config),
         ) {
             Picker("App switching scope", selection: appSwitchingScopeBinding()) {
