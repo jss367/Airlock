@@ -43,4 +43,10 @@ final class TestApp: AbstractApp {
         }
     }
     @MainActor func getFocusedWindow() -> Window? { _focusedWindow }
+
+    /// What the app answers when Airlock asks about its windows. Nil means it doesn't answer
+    var axStateForTests: AxAppState? = nil
+    @MainActor func captureAxState(_ completion: @escaping @MainActor @Sendable (AxAppState) -> Void) {
+        if let axStateForTests { completion(axStateForTests) }
+    }
 }

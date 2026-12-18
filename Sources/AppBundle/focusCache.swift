@@ -50,6 +50,8 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
             let previousWindow = previous.windowOrNil
             var restoreAction = "none"
             var restoreTarget: Window? = nil
+            // Queued ahead of the push back below, so it shows what the app made of its windows
+            if isLoopHop, let nativeFocused { logAppWindowState(of: nativeFocused, cause: .workspaceLoop) }
             // Ask once per blocked change, so a Return press can't also pull a later, unrelated steal
             // A loop hop is the app's doing, so it must not spend the press either
             let launchedByUser = !isLoopHop && consumeLaunchKeyPress()

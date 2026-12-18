@@ -50,6 +50,69 @@ struct FocusBlockedRecord: Encodable, Sendable {
     let restoreTargetAppBundleId: String?
 }
 
+/// The app's own account of its windows, read when Airlock refused a workspace loop hop and before
+/// Airlock pushed focus back. It is written a moment after the `focus-blocked` line it belongs to,
+/// which has the same `rejectedWindowId`. Window titles are never logged.
+struct AppWindowStateRecord: Encodable, Sendable {
+    // periphery:ignore - serialized to JSON
+    private(set) var _event = "app-window-state"
+    // periphery:ignore - serialized to JSON
+    let cause: FocusBlockReason
+    // periphery:ignore - serialized to JSON
+    let appBundleId: String?
+    // periphery:ignore - serialized to JSON
+    let pid: Int32
+    // periphery:ignore - serialized to JSON
+    let rejectedWindowId: UInt32
+    // periphery:ignore - serialized to JSON
+    let appIsActive: Bool
+    // periphery:ignore - serialized to JSON
+    let appIsHidden: Bool
+    // periphery:ignore - serialized to JSON
+    let frontmostAppBundleId: String?
+    /// The windows the app names as focused and main
+    // periphery:ignore - serialized to JSON
+    let focusedWindowId: UInt32?
+    // periphery:ignore - serialized to JSON
+    let mainWindowId: UInt32?
+    /// How long the app took to answer, which is also how long the read delayed the push back
+    // periphery:ignore - serialized to JSON
+    let captureMs: Int
+    // periphery:ignore - serialized to JSON
+    let windows: [WindowState]
+
+    struct WindowState: Encodable, Sendable {
+        // periphery:ignore - serialized to JSON
+        let windowId: UInt32
+        /// Airlock's workspace for the window and whether Airlock has it parked in a screen corner.
+        /// Both are absent for a window Airlock doesn't manage, such as a popup
+        // periphery:ignore - serialized to JSON
+        let workspace: String?
+        // periphery:ignore - serialized to JSON
+        let parked: Bool?
+        // periphery:ignore - serialized to JSON
+        let subrole: String?
+        // periphery:ignore - serialized to JSON
+        let x: Int?
+        // periphery:ignore - serialized to JSON
+        let y: Int?
+        // periphery:ignore - serialized to JSON
+        let width: Int?
+        // periphery:ignore - serialized to JSON
+        let height: Int?
+        // periphery:ignore - serialized to JSON
+        let isMain: Bool?
+        // periphery:ignore - serialized to JSON
+        let isMinimized: Bool?
+        // periphery:ignore - serialized to JSON
+        let isFullscreen: Bool?
+        // periphery:ignore - serialized to JSON
+        let isModal: Bool?
+        // periphery:ignore - serialized to JSON
+        let sheetCount: Int
+    }
+}
+
 /// A workspace switch made Airlock move windows. `windows-parked` lists the windows of a workspace
 /// that got hidden, which Airlock moved into a screen corner. `windows-unparked` lists the windows of
 /// a workspace that got shown, which Airlock moved back. An app can answer either move by reporting

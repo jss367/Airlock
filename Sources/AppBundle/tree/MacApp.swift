@@ -215,6 +215,42 @@ final class MacApp: AbstractApp {
         }
     }
 
+    /*conforms*/ @MainActor func captureAxState(_ completion: @escaping @MainActor @Sendable (AxAppState) -> Void) {
+        let isActive = nsApp.isActive
+        let isHidden = nsApp.isHidden
+        let frontmostAppBundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        thread?.runInLoopAsync { [axApp] job in
+            let start = ContinuousClock.now
+            let app = axApp.threadGuarded
+            // Read these first. They are what the app changes while it bounces between windows
+            let focusedWindowId = app.get(Ax.focusedWindowAttr)?.windowId
+            let mainWindowId = app.get(Ax.mainWindowAttr)?.windowId
+            let windows = (app.get(Ax.windowsAttr) ?? []).map { id, window in
+                AxWindowState(
+                    windowId: id,
+                    subrole: window.get(Ax.subroleAttr),
+                    topLeft: window.get(Ax.topLeftCornerAttr),
+                    size: window.get(Ax.sizeAttr),
+                    isMain: window.get(Ax.isMainAttr),
+                    isMinimized: window.get(Ax.minimizedAttr),
+                    isFullscreen: window.get(Ax.isFullscreenAttr),
+                    isModal: window.get(Ax.modalAttr),
+                    sheetCount: axSheetCount(window),
+                )
+            }
+            let state = AxAppState(
+                isActive: isActive,
+                isHidden: isHidden,
+                frontmostAppBundleId: frontmostAppBundleId,
+                focusedWindowId: focusedWindowId,
+                mainWindowId: mainWindowId,
+                windows: windows,
+                captureMs: Int((ContinuousClock.now - start) / .milliseconds(1)),
+            )
+            Task { @MainActor in completion(state) }
+        }
+    }
+
     func setAxFrame(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { [axApp] window, job in

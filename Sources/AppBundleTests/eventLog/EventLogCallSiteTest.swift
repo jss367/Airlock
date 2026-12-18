@@ -97,6 +97,76 @@ final class EventLogCallSiteTest: XCTestCase {
         XCTAssertEqual(block["restoreTargetWindowId"] as? Int, 1)
     }
 
+    func testRefusedWorkspaceLoopHopLogsWhatTheAppSaysAboutItsWindows() async throws {
+        config.preventFocusStealing = .off
+        let elsewhere = TestWindow.new(id: 4, parent: Workspace.get(byName: "third").rootTilingContainer)
+        (elsewhere as! TestWindow).remembersParkingForTests = true
+        try await elsewhere.hideInCorner(.bottomLeftCorner)
+        TestApp.shared.axStateForTests = AxAppState(
+            isActive: true,
+            isHidden: false,
+            frontmostAppBundleId: "dev.airlock.test-app",
+            focusedWindowId: 4,
+            mainWindowId: 1,
+            windows: [
+                AxWindowState(
+                    windowId: 4,
+                    subrole: "AXStandardWindow",
+                    topLeft: CGPoint(x: -1919.6, y: 1079.4),
+                    size: CGSize(width: 800, height: 600),
+                    isMain: false,
+                    isMinimized: false,
+                    isFullscreen: false,
+                    isModal: false,
+                    sheetCount: 1,
+                ),
+                AxWindowState(windowId: 99, subrole: "AXDialog"),
+            ],
+            captureMs: 12,
+        )
+        defer { TestApp.shared.axStateForTests = nil }
+
+        _ = updateFocusCache(elsewhere)
+        XCTAssertEqual(flushedRecords("focus-blocked").count, 1)
+        let state = try XCTUnwrap(fixture.records("app-window-state").singleOrNil())
+        XCTAssertEqual(state["cause"] as? String, "workspace-loop")
+        XCTAssertEqual(state["appBundleId"] as? String, "dev.airlock.test-app")
+        XCTAssertEqual(state["rejectedWindowId"] as? Int, 4)
+        XCTAssertEqual(state["appIsActive"] as? Bool, true)
+        XCTAssertEqual(state["focusedWindowId"] as? Int, 4)
+        XCTAssertEqual(state["mainWindowId"] as? Int, 1)
+        XCTAssertEqual(state["captureMs"] as? Int, 12)
+        let windows = try XCTUnwrap(state["windows"] as? [[String: Any]])
+        XCTAssertEqual(windows.count, 2)
+        XCTAssertEqual(windows[0]["windowId"] as? Int, 4)
+        XCTAssertEqual(windows[0]["workspace"] as? String, "third")
+        XCTAssertEqual(windows[0]["parked"] as? Bool, true)
+        XCTAssertEqual(windows[0]["subrole"] as? String, "AXStandardWindow")
+        XCTAssertEqual(windows[0]["x"] as? Int, -1920)
+        XCTAssertEqual(windows[0]["y"] as? Int, 1079)
+        XCTAssertEqual(windows[0]["width"] as? Int, 800)
+        XCTAssertEqual(windows[0]["isMain"] as? Bool, false)
+        XCTAssertEqual(windows[0]["sheetCount"] as? Int, 1)
+        // A window Airlock doesn't manage has no workspace, and what the app didn't answer is left out
+        XCTAssertEqual(windows[1]["windowId"] as? Int, 99)
+        XCTAssertEqual(windows[1]["subrole"] as? String, "AXDialog")
+        XCTAssertNil(windows[1]["workspace"])
+        XCTAssertNil(windows[1]["parked"])
+        XCTAssertNil(windows[1]["x"])
+    }
+
+    /// The snapshot is for loop hops. A block that the mode makes on its own doesn't ask the app
+    func testOrdinaryBlockDoesNotAskTheAppAboutItsWindows() {
+        TestApp.other.axStateForTests = AxAppState(
+            isActive: true, isHidden: false, frontmostAppBundleId: nil,
+            focusedWindowId: 3, mainWindowId: 3, windows: [], captureMs: 0,
+        )
+        defer { TestApp.other.axStateForTests = nil }
+        _ = updateFocusCache(otherWorkspace)
+        XCTAssertEqual(flushedRecords("focus-blocked").count, 1)
+        XCTAssertEqual(fixture.records("app-window-state").count, 0)
+    }
+
     /// One line per workspace whose windows actually moved, and none for a layout pass that moved nothing
     func testWorkspaceSwitchLogsTheWindowsItParksAndUnparks() async throws {
         for window in Workspace.all.flatMap(\.allLeafWindowsRecursive) {
