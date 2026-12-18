@@ -44,7 +44,10 @@ fi
 ./script/check-uncommitted-files.sh
 ./generate.sh --build-version "$build_version" --codesign-identity "$codesign_identity" --generate-git-hash
 
-swift build -c release --arch arm64 --arch x86_64 --product airlock -Xswiftc -warnings-as-errors # CLI
+cli_build_args=(-c release --arch arm64 --arch x86_64 --product airlock)
+swift build "${cli_build_args[@]}" -Xswiftc -warnings-as-errors # CLI
+# SwiftPM's output directory depends on its version: .build/apple/Products/Release in older ones, .build/out/Products/Release in Swift 6.4
+cli_bin_path="$(swift build "${cli_build_args[@]}" --show-bin-path)"
 
 # toolchain="$(plutil -extract CFBundleIdentifier raw ~/Library/Developer/Toolchains/swift-6.1-RELEASE.xctoolchain/Info.plist)"
 # xcodebuild -toolchain "$toolchain" \
@@ -72,7 +75,7 @@ ditto ".xcode-build/Build/Products/$xcode_configuration/Airlock.app" .release/Ai
 ### SIGN ###
 ############
 
-bundle_app_args=(--app .release/Airlock.app --cli .build/apple/Products/Release/airlock --codesign-identity "$codesign_identity")
+bundle_app_args=(--app .release/Airlock.app --cli "$cli_bin_path/airlock" --codesign-identity "$codesign_identity")
 if test "$require_developer_id" = 1; then
     bundle_app_args+=(--timestamp)
 fi
