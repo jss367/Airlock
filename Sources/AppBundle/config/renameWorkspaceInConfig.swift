@@ -34,7 +34,7 @@ func renameWorkspaceInConfig(_ text: String, from old: String, to new: String) -
         if arrayDepth <= 0, let first = tokens.first, tokens.dropFirst().first?.kind == .equals {
             key = String(line[first.content])
             arrayDepth = 0
-            if (first.kind == .bare || first.kind == .string) && key == old && workspaceNameKeyTables.contains(table) {
+            if (first.kind == .bare || first.kind == .string) && key == old && isWorkspaceNameKeyTable(table) {
                 replacements.append((first.whole, first.kind == .bare ? tomlKey(new) : "\"\(new)\""))
             }
             tokens = tokens.dropFirst(2)
@@ -80,13 +80,18 @@ func configStillReferences(_ config: Config, workspace name: String) -> Bool {
     return config.persistentWorkspaces.contains(name) ||
         config.sharedWorkspaces.contains(name) ||
         config.workspaceHints[name] != nil || config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil ||
-        config.chrome.workspaces[name] != nil || config.appWorkspaces.values.contains(name) ||
+        config.chrome.workspaces[name] != nil || config.chrome.workspacesByHost.values.contains { $0[name] != nil } ||
+        config.appWorkspaces.values.contains(name) ||
         config.workspaceToMonitorForceAssignment[name] != nil ||
         config.onWindowDetected.contains { $0.matcher.workspace == name } ||
         commands.contains { command in
             let description = command.args.description
             return renameWorkspaceInCommand(description, from: name, to: "_") != description
         }
+}
+
+private func isWorkspaceNameKeyTable(_ table: String) -> Bool {
+    workspaceNameKeyTables.contains(table) || table.hasPrefix("chrome.workspaces-by-host.")
 }
 
 private let workspaceNameKeyTables: Set<String> = ["chrome.workspaces", "workspace-hints", "workspace-icons", "workspace-colors", "workspaces.names", "workspace-to-monitor-force-assignment"]

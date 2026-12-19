@@ -1,4 +1,6 @@
 import Common
+import Foundation
+import SystemConfiguration
 import TOMLKit
 
 struct ChromeProfile: ConvenienceCopyable, Equatable, Sendable {
@@ -27,9 +29,17 @@ struct ChromeSettings: ConvenienceCopyable, Sendable {
     var defaultProfile = ""
     var profiles: [String: ChromeProfileSelector] = [:]
     var workspaces: [String: String] = [:]
+    var workspacesByHost: [String: [String: String]] = [:]
 
-    func profileName(workspace: String, override: String?) -> String {
-        override ?? workspaces[workspace] ?? defaultProfile
+    func profileName(
+        workspace: String, override: String?,
+        localHostName: @autoclosure () -> String? = SCDynamicStoreCopyLocalHostName(nil) as String?,
+    ) -> String {
+        if let override { return override }
+        if !workspacesByHost.isEmpty, let host = localHostName(), let local = workspacesByHost[host.lowercased()]?[workspace] {
+            return local
+        }
+        return workspaces[workspace] ?? defaultProfile
     }
 }
 
@@ -37,7 +47,32 @@ private let chromeParser: [String: any ParserProtocol<ChromeSettings>] = [
     "default": Parser(\.defaultProfile, parseString),
     "profiles": Parser(\.profiles, parseChromeProfiles),
     "workspaces": Parser(\.workspaces, parseWorkspaceStrings),
+    "workspaces-by-host": Parser(\.workspacesByHost, parseChromeWorkspacesByHost),
 ]
+
+private func parseChromeWorkspacesByHost(
+    _ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: inout [TomlParseError],
+) -> [String: [String: String]] {
+    guard let table = raw.table else {
+        errors.append(.semantic(path, "Expected a table of local hostnames"))
+        return [:]
+    }
+    var result: [String: [String: String]] = [:]
+    for (host, value) in table {
+        let entry = path + .key(host)
+        guard host.wholeMatch(of: /[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?/) != nil else {
+            errors.append(.semantic(entry, "Use the local hostname from 'scutil --get LocalHostName' without .local"))
+            continue
+        }
+        let key = host.lowercased()
+        guard result[key] == nil else {
+            errors.append(.semantic(entry, "Duplicate local hostname (ignoring case)"))
+            continue
+        }
+        result[key] = parseWorkspaceStrings(value, entry, &errors)
+    }
+    return result
+}
 
 private let profileParser: [String: any ParserProtocol<ChromeProfile>] = [
     "directory": Parser(\.directory, parseString),
@@ -89,8 +124,14 @@ func parseChrome(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: i
     if settings.profiles[settings.defaultProfile] == nil {
         errors.append(.semantic(path + .key("default"), "Choose a default profile defined in [chrome.profiles]"))
     }
-    for (workspace, name) in settings.workspaces where settings.profiles[name] == nil {
-        errors.append(.semantic(path + .key("workspaces") + .key(workspace), "Unknown Chrome profile '\(name)'"))
+    func validate(_ assignments: [String: String], at table: TomlBacktrace) {
+        for (workspace, name) in assignments where settings.profiles[name] == nil {
+            errors.append(.semantic(table + .key(workspace), "Unknown Chrome profile '\(name)'"))
+        }
+    }
+    validate(settings.workspaces, at: path + .key("workspaces"))
+    for (host, assignments) in settings.workspacesByHost {
+        validate(assignments, at: path + .key("workspaces-by-host") + .key(host))
     }
     return settings
 }
