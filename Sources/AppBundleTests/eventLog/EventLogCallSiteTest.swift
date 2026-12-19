@@ -155,6 +155,33 @@ final class EventLogCallSiteTest: XCTestCase {
         XCTAssertNil(windows[1]["x"])
     }
 
+    func testFocusLogOmitsOnlyGeometryThatCannotBeRepresented() throws {
+        TestApp.shared.axStateForTests = AxAppState(
+            isActive: true, isHidden: false, frontmostAppBundleId: nil,
+            focusedWindowId: 1, mainWindowId: 1,
+            windows: [
+                AxWindowState(windowId: 1, topLeft: CGPoint(x: CGFloat.nan, y: 12.6), size: CGSize(width: CGFloat.infinity, height: 500)),
+                AxWindowState(windowId: 2, topLeft: CGPoint(x: -10, y: -CGFloat.infinity), size: CGSize(width: 600, height: CGFloat.greatestFiniteMagnitude)),
+            ],
+            captureMs: 1,
+        )
+        defer { TestApp.shared.axStateForTests = nil }
+
+        logAppWindowState(of: current, cause: .workspaceLoop)
+
+        let record = try XCTUnwrap(flushedRecords("app-window-state").singleOrNil())
+        let windows = try XCTUnwrap(record["windows"] as? [[String: Any]])
+        XCTAssertEqual(windows.count, 2)
+        XCTAssertNil(windows[0]["x"])
+        XCTAssertEqual(windows[0]["y"] as? Int, 13)
+        XCTAssertNil(windows[0]["width"])
+        XCTAssertEqual(windows[0]["height"] as? Int, 500)
+        XCTAssertEqual(windows[1]["x"] as? Int, -10)
+        XCTAssertNil(windows[1]["y"])
+        XCTAssertEqual(windows[1]["width"] as? Int, 600)
+        XCTAssertNil(windows[1]["height"])
+    }
+
     /// The snapshot is for loop hops. A block that the mode makes on its own doesn't ask the app
     func testOrdinaryBlockDoesNotAskTheAppAboutItsWindows() {
         TestApp.other.axStateForTests = AxAppState(

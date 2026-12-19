@@ -199,12 +199,45 @@ func beginRestoringSavedWorkspaces(_ state: SavedWorkspaceState?) {
     savedWorkspaceRestoration = SavedWorkspaceRestoration(state: state, windows: windows)
 }
 
-/// Moves a newly registered window back to its saved workspace. Returns false if the saved state doesn't know it
+extension SavedWorkspaceState {
+    /// Mirror the order in finishRestoringSavedWorkspaces. The focused workspace
+    /// gets the last word if its display disappeared or a monitor rule changed.
+    @MainActor
+    func startupWorkspace(at point: CGPoint, screens: Set<CGPoint>) -> Workspace? {
+        let focused = Workspace.get(byName: focusedWorkspace)
+        let savedPoint = visibleWorkspaces.first { $0.visibleWorkspace == focusedWorkspace }?.topLeftCorner
+        let focusPoint = focused.forceAssignedMonitor?.rect.topLeftCorner
+            ?? savedPoint.flatMap { screens.contains($0) ? $0 : nil }
+            ?? focused.workspaceMonitor.rect.topLeftCorner
+        if point == focusPoint { return focused }
+        guard let saved = visibleWorkspaces.first(where: { $0.topLeftCorner == point }) else { return nil }
+        let workspace = Workspace.get(byName: saved.visibleWorkspace)
+        if let forced = workspace.forceAssignedMonitor, forced.rect.topLeftCorner != point { return nil }
+        return workspace
+    }
+}
+
+/// Native focus can change the active workspace during the scan. Place new
+/// windows on the workspace their monitor will show once restoration finishes.
+@MainActor
+private func placeNewWindowDuringStartup(_ window: Window) {
+    guard let state = savedWorkspaceRestoration?.state, let monitor = window.nodeMonitor,
+          window.isFloating || window.parent is TilingContainer,
+          let destination = state.startupWorkspace(at: monitor.rect.topLeftCorner, screens: Set(monitors.map { $0.rect.topLeftCorner })),
+          window.nodeWorkspace !== destination else { return }
+    let parent: NonLeafTreeNodeObject = window.isFloating ? destination : destination.rootTilingContainer
+    window.bind(to: parent, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+}
+
+/// Only a window with a saved placement skips the normal detection rules.
 @MainActor
 func restoreSavedWorkspaceIfNeeded(newlyDetectedWindow window: Window) -> Bool {
     guard let entry = savedWorkspaceRestoration?.windows.removeValue(forKey: window.windowId),
           entry.window.pid == window.app.pid
-    else { return false }
+    else {
+        placeNewWindowDuringStartup(window)
+        return false
+    }
     let workspace = Workspace.get(byName: entry.workspace)
     if entry.isFloating {
         window.bindAsFloatingWindow(to: workspace)

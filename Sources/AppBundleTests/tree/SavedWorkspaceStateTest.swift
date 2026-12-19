@@ -69,6 +69,70 @@ final class SavedWorkspaceStateTest: XCTestCase {
         XCTAssertFalse(state.workspaces.contains { $0.name == name + "_empty" })
     }
 
+    func testWindowOpenedWhileAirlockWasOffStaysVisibleAfterStartup() async throws {
+        config.focusFlash.enabled = false
+        config.quickSwitcher.enabled = false
+        defer {
+            resetFocusCacheForTests()
+            appForTests = nil
+        }
+        config.persistentWorkspaces = ["A", "Work"]
+        let initial = Workspace.get(byName: "A")
+        let saved = Workspace.get(byName: "Work")
+        XCTAssertTrue(saved.focusWorkspace())
+        let state = SavedWorkspaceState.capture(floatingPosition: checkpointPosition)
+        XCTAssertTrue(initial.focusWorkspace())
+        beginRestoringSavedWorkspaces(state)
+        let firstSeen = TestWindow.new(id: 8, parent: mainMonitor.activeWorkspace.rootTilingContainer)
+        XCTAssertFalse(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: firstSeen))
+        firstSeen.remembersParkingForTests = true
+        firstSeen.nativeFocus()
+        try await runLightSession(.startup, .startup) {
+            XCTAssertTrue(finishRestoringSavedWorkspaces())
+        }
+        XCTAssertTrue(focus.workspace === saved)
+        XCTAssertTrue(firstSeen.nodeWorkspace === saved)
+        XCTAssertTrue(firstSeen.parent === saved.rootTilingContainer)
+        XCTAssertFalse(firstSeen.isHiddenInCorner)
+    }
+
+    func testNewWindowsUseEachDisplaysSavedWorkspaceUntilItsScreenIsRemoved() {
+        let left = mainMonitor.rect.topLeftCorner
+        let right = CGPoint(x: 1920, y: 0)
+        let state = SavedWorkspaceState(
+            workspaces: [],
+            visibleWorkspaces: [
+                SavedMonitor(topLeftCorner: left, visibleWorkspace: "Mail"),
+                SavedMonitor(topLeftCorner: right, visibleWorkspace: "Work"),
+            ],
+            focusedWorkspace: "Work",
+        )
+        XCTAssertEqual(state.startupWorkspace(at: left, screens: [left, right])?.name, "Mail")
+        XCTAssertEqual(state.startupWorkspace(at: right, screens: [left, right])?.name, "Work")
+        XCTAssertEqual(state.startupWorkspace(at: left, screens: [left])?.name, "Work")
+    }
+
+    func testNewFloatingWindowsFollowStartupPlacementOnlyDuringRestoration() {
+        let saved = focus.workspace
+        let state = SavedWorkspaceState.capture(floatingPosition: checkpointPosition)
+        let initial = Workspace.get(byName: "Initial")
+        XCTAssertTrue(initial.focusWorkspace())
+        beginRestoringSavedWorkspaces(state)
+        let new = TestWindow.new(id: 10, parent: initial)
+        // Normal detection rules must still run for this window and can move it elsewhere.
+        XCTAssertFalse(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: new))
+        XCTAssertTrue(new.parent === saved)
+        let assigned = Workspace.get(byName: "Assigned")
+        new.bindAsFloatingWindow(to: assigned)
+        XCTAssertTrue(finishRestoringSavedWorkspaces())
+        XCTAssertTrue(new.parent === assigned)
+
+        XCTAssertTrue(assigned.focusWorkspace())
+        let later = TestWindow.new(id: 11, parent: assigned)
+        XCTAssertFalse(restoreSavedWorkspaceIfNeeded(newlyDetectedWindow: later))
+        XCTAssertTrue(later.parent === assigned)
+    }
+
     func testRestartPutsWindowsBackOnTheirWorkspaces() throws {
         let (a, b) = makeWorld()
         let state = SavedWorkspaceState.capture { _ in nil }

@@ -115,16 +115,16 @@ final class AppSwitcherReleasePoll {
 /// panel and waits for the release. With nothing held it switches right away.
 /// Runs inside the command session of the `focus` command that asked for it
 @MainActor
-func showAppSwitcher(direction: AppCycleDirection) {
-    if let panel = appSwitcherPanel, panel.isVisible {
+func showAppSwitcher(direction: AppCycleDirection) -> Bool {
+    if isAppSwitcherVisible {
         cycleAppSwitcher(direction: direction)
-        return
+        return true
     }
-    let isCmdHeld = isCommandKeyDown()
+    let isCmdHeld = !isUnitTest && isCommandKeyDown()
     appSwitcherTitleCache = appSwitcherTitleCache.filter { Window.get(byId: $0.key) != nil }
     let order = appSwitcherOrder(isCmdHeld: isCmdHeld, hotkeyModifiers: runningHotkeyModifiers)
     let groups = buildAppGroups(order: order, scope: config.activeAppSwitchingScope)
-    guard !groups.isEmpty else { return }
+    guard !groups.isEmpty else { return false }
 
     let currentPid = focus.windowOrNil?.app.pid
     let startIndex: Int
@@ -138,10 +138,8 @@ func showAppSwitcher(direction: AppCycleDirection) {
     // There is no release to wait for, so building the panel would only delay the switch
     guard isCmdHeld else {
         logAppSwitcherCommit(.cmdUpBeforeOpen)
-        if let windowId = groups[startIndex].windows.first?.windowId, let window = Window.get(byId: windowId) {
-            _ = window.focusWindow()
-        }
-        return
+        guard let windowId = groups[startIndex].windows.first?.windowId, let window = Window.get(byId: windowId) else { return false }
+        return window.focusWindow()
     }
 
     // Capturing without screen-recording access makes macOS prompt for it. Cmd+Tab must never do
@@ -159,10 +157,11 @@ func showAppSwitcher(direction: AppCycleDirection) {
     // monitors that `show` installs only see releases from now on
     if !isCommandKeyDown() {
         commitAppSwitcher(.cmdUpDuringOpen)
-        return
+        return true
     }
 
     panel.loadWindowDetails(captureThumbnails: canCaptureWindows)
+    return true
 }
 
 /// Move the app highlight in the given direction. Only meaningful when the panel is already visible.
