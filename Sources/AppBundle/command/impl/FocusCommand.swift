@@ -62,19 +62,13 @@ struct FocusCommand: Command {
 
 /// Cycle focus between apps or between windows of the same app, within `app-switching-scope`.
 @MainActor private func cycleAppFocus(target: LiveFocus, direction: AppCycleDirection) -> Bool {
-    guard let currentWindow = target.windowOrNil else { return false }
-    let currentPid = currentWindow.app.pid
-
     switch direction {
         case .appNext, .appPrev:
-            if isAppSwitcherVisible {
-                cycleAppSwitcher(direction: direction)
-            } else {
-                showAppSwitcher(direction: direction)
-            }
-            return true
+            return showAppSwitcher(direction: direction)
 
         case .sameAppNext, .sameAppPrev:
+            guard let currentWindow = target.windowOrNil else { return false }
+            let currentPid = currentWindow.app.pid
             let sameAppWindows = appSwitchingWindows(scope: config.activeAppSwitchingScope, focusedWorkspace: target.workspace).filter { $0.app.pid == currentPid }
             guard sameAppWindows.count > 1 else { return true } // only one window, nothing to cycle
             guard let currentIndex = sameAppWindows.firstIndex(where: { $0.windowId == currentWindow.windowId }) else { return false }

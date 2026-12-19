@@ -48,7 +48,7 @@ final class WindowPlacement {
 
     static func before(_ command: any Command, _ env: CmdEnv) -> WindowPlacement? {
         switch command.info.kind {
-            case .move, .moveNodeToWorkspace, .moveNodeToMonitor, .windowFrame, .resize, .layout, .fullscreen,
+            case .move, .moveNodeToWorkspace, .moveNodeToMonitor, .windowFrame, .resize, .layout,
                  .joinWith, .split, .swap:
                 guard let window = command.args.resolveTargetOrReportError(env, CmdIo(stdin: .emptyStdin))?.windowOrNil else { return nil }
                 return WindowPlacement(window)
@@ -94,7 +94,12 @@ final class WindowPlacement {
             }
         }
         window.summonOrigin = priorOrigin
-        if !sendBack { _ = window.focusWindow() }
+        if !sendBack {
+            // Rebuilding the tree makes the last tile most recent. Focusing an
+            // already focused window is a no-op, so restore its priority explicitly.
+            window.markAsMostRecentChild()
+            _ = window.focusWindow()
+        }
         resetClosedWindowsCache()
         return true
     }

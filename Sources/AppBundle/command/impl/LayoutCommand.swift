@@ -40,7 +40,12 @@ struct LayoutCommand: Command {
                     case .tilingContainer:
                         return true // Nothing to do
                     case .workspace(let workspace):
-                        window.lastFloatingSize = try await window.getAxSize() ?? window.lastFloatingSize
+                        let size = try await window.getAxSize()
+                        // A refresh can close or move the window while the app answers.
+                        guard window.parent === workspace else {
+                            return io.err("Window \(window.windowId) was closed or moved while changing its layout")
+                        }
+                        window.lastFloatingSize = size ?? window.lastFloatingSize
                         try await window.relayoutWindow(on: workspace, forceTile: true)
                         return true
                 }

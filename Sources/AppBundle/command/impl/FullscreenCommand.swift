@@ -20,10 +20,13 @@ struct FullscreenCommand: Command {
                 "Tip: use --fail-if-noop to exit with non-zero code")
             return !args.failIfNoop
         }
+        // A repeated on/off request can succeed without changing the window.
+        // Only a real transition should replace the last undo entry.
+        let before = WindowPlacement(window)
         if window.isFloating || !config.enableWindowManagement {
             guard let rect = try await window.getAxRect() else { return io.err("Cannot read the window frame") }
             guard window.isBound else { return io.err("Window \(window.windowId) was closed while maximizing it") }
-            WindowPlacement.note(rect, for: window)
+            before?.frame = rect
             let monitor = config.enableWindowManagement ? target.workspace.workspaceMonitor : rect.center.monitorApproximation
             if newState {
                 window.floatingFullscreenRestore = FloatingFullscreenRestore(frame: rect, monitorVisibleRect: monitor.visibleRect)
@@ -43,6 +46,7 @@ struct FullscreenCommand: Command {
 
         // Focus on its own workspace
         window.markAsMostRecentChild()
+        if let before { windowHistory.record(before) }
         return true
     }
 }

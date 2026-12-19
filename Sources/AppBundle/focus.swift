@@ -149,10 +149,21 @@ extension Workspace {
 
 // Used by focus-back-and-forth
 @MainActor private var _prevFocus: FrozenFocus? = nil
-@MainActor var prevFocus: LiveFocus? { _prevFocus?.live.takeIf { $0 != focus } }
+@MainActor private weak var previousWindow: Window?
+@MainActor var prevFocus: LiveFocus? {
+    guard let previous = _prevFocus else { return nil }
+    // Ordinary focus falls back to a workspace's remaining windows. History must
+    // still refer to the same window, even if macOS has reused its ID.
+    if previous.windowId != nil {
+        guard let previousWindow, previousWindow.isBound else { return nil }
+        return previousWindow.toLiveFocusOrNil()?.takeIf { $0 != focus }
+    }
+    return previous.live.takeIf { $0 != focus }
+}
 
 @MainActor func resetFocusStateForTests() {
     _prevFocus = nil
+    previousWindow = nil
     _lastKnownFocus = _focus
     resetFocusCacheForTests()
     resetFocusStealingPreventionForTests()
@@ -175,6 +186,7 @@ extension Workspace {
     var hasFocusedMonitorChanged = false
     if frozenFocus != _lastKnownFocus {
         _prevFocus = _lastKnownFocus
+        previousWindow = _lastKnownFocus.windowId.flatMap { Window.get(byId: $0) }
         hasFocusChanged = true
     }
     if frozenFocus.workspaceName != _lastKnownFocus.workspaceName {
