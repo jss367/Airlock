@@ -182,6 +182,7 @@ In *Settings → General → App preferences*, choose an app and select its beha
 * `follow-project` uses a local window or opens the current coding project's folder in the app. Outside a project it uses the new-window behavior.
 
 For separate Google Chrome profiles on different workspaces, use xref:commands.adoc#summon-chrome[summon-chrome]. Set the default profile in `[chrome]` and assign exceptions in `[chrome.workspaces]`.
+To share one file across Macs, add just the assignments that differ under `[chrome.workspaces-by-host.Home-Mac]`, replacing `Home-Mac` with the output of `scutil --get LocalHostName`.
 
 The app preferences above apply to `summon-app`, the app launcher, and application results in Quick Switcher. A named window result still selects that exact window. An assigned workspace is the destination for app launches and newly detected windows. Existing windows keep their locations until summoned. If an app has an assigned workspace or a preference other than `bring`, pressing Return in another app leaves <<prevent-focus-stealing,focus protection>> in place. Launch the app through Airlock to visit its workspace, open a new window, or open a project folder.
 

@@ -49,6 +49,58 @@ final class SummonChromeCommandTest: XCTestCase {
         XCTAssertNotNil(parseCommand("summon-chrome --profile").errorOrNil)
     }
 
+    func testLocalHostnameOverridesOnlyListedWorkspaces() {
+        let (parsed, errors) = parseConfig(settings + """
+
+            1 = 'work'
+            [chrome.workspaces-by-host.Home-Mac]
+            1 = 'personal'
+            [chrome.workspaces-by-host.Office-Mac]
+            Other = 'work'
+            """)
+        XCTAssertEqual(errors, [])
+        let prefs = parsed.chrome
+        XCTAssertEqual(prefs.profileName(workspace: "1", override: nil, localHostName: "HOME-mac"), "personal")
+        XCTAssertEqual(prefs.profileName(workspace: "1", override: "work", localHostName: "Home-Mac"), "work")
+        XCTAssertEqual(prefs.profileName(workspace: "1", override: nil, localHostName: "Office-Mac"), "work")
+        XCTAssertEqual(prefs.profileName(workspace: "1", override: nil, localHostName: "Home-Mac-2"), "work")
+        XCTAssertEqual(prefs.profileName(workspace: "1", override: nil, localHostName: nil), "work")
+        XCTAssertEqual(prefs.profileName(workspace: "Office", override: nil, localHostName: "Home-Mac"), "work")
+        XCTAssertEqual(prefs.profileName(workspace: "Other", override: nil, localHostName: "Home-Mac"), "personal")
+        XCTAssertEqual(prefs.profileName(workspace: "Other", override: nil, localHostName: "Office-Mac"), "work")
+    }
+
+    func testRenameReachesAllHostsIncludingHostOnlyWorkspaces() {
+        let toml = settings + """
+
+            [chrome.workspaces-by-host.Laptop]
+            Studio = 'personal'
+            [chrome.workspaces-by-host."Other-Mac"]
+            Studio = 'work'
+            """
+        XCTAssertTrue(configStillReferences(parseConfig(toml).config, workspace: "Studio"))
+        let (parsed, errors) = parseConfig(renameWorkspaceInConfig(toml, from: "Studio", to: "Desk"))
+        XCTAssertEqual(errors, [])
+        XCTAssertFalse(configStillReferences(parsed, workspace: "Studio"))
+        XCTAssertEqual(parsed.chrome.workspacesByHost, ["laptop": ["Desk": "personal"], "other-mac": ["Desk": "work"]])
+    }
+
+    func testValidateAllHostAssignments() {
+        let malformed = settings.replacingOccurrences(of: "[chrome]", with: "[chrome]\nworkspaces-by-host = 'Mac'")
+        XCTAssertFalse(parseConfig(malformed).errors.isEmpty)
+        for invalid in [
+            "[chrome.workspaces-by-host.Mac]\n1 = 'missing'",
+            "[chrome.workspaces-by-host.Mac]\nnext = 'work'",
+            "[chrome.workspaces-by-host.Mac]\n1 = 2",
+            "[chrome.workspaces-by-host.Mac]\n[chrome.workspaces-by-host.mac]",
+            "[chrome.workspaces-by-host.'Mac.local']",
+            "[chrome.workspaces-by-host.'']",
+            "[chrome.workspaces-by-host]\nMac = 'work'",
+        ] {
+            XCTAssertFalse(parseConfig(settings + "\n" + invalid).errors.isEmpty, invalid)
+        }
+    }
+
     func testEmailSelectorsCanCoexistWithExplicitProfiles() {
         let prefix = """
             [chrome]

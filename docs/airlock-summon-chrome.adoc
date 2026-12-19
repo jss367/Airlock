@@ -15,7 +15,8 @@ airlock summon-chrome [-h|--help] [--profile <profile>]
 // tag::body[]
 {manpurpose}
 
-Airlock selects the profile assigned to the focused workspace in [chrome.workspaces], or the default from [chrome].
+Airlock checks for a profile assigned to the focused workspace on this Mac, then a shared assignment in
+`[chrome.workspaces]`, then the default in `[chrome]`. An explicit `--profile` takes priority over all three.
 It focuses the most recently used matching window here. If none exists, it opens a new window with that profile.
 Windows on other workspaces stay put. This command leaves clicked links and ordinary app launches unchanged.
 
@@ -30,11 +31,23 @@ Windows on other workspaces stay put. This command leaves clicked links and ordi
 
 [chrome.workspaces]
     Office = 'work'
+    1 = 'work'
+
+[chrome.workspaces-by-host.Home-Mac]
+    1 = 'personal'
 
 [mode.main.binding]
     option-c = 'summon-chrome'
     option-h = 'summon-chrome --profile personal'
 ----
+
+With this shared file, Option+C on workspace 1 uses personal on Home-Mac and work on every other Mac.
+The Office workspace uses work everywhere. Option+H always uses personal.
+
+To add an exception, replace `Home-Mac` with the result of `scutil --get LocalHostName` on that Mac.
+Use a separate table for each Mac that needs exceptions. Airlock matches the entire local hostname
+without regard to case. If the name is unavailable or changes, shared assignments still apply.
+Update Airlock on each Mac before syncing this file. Older builds reject the new table.
 
 Use the email address signed in to the Chrome profile on each Mac. Signing in to a website alone is insufficient.
 On Macs that protect browser data, Airlock asks you to select `~/Library/Application Support/Google/Chrome`
@@ -57,7 +70,7 @@ window and will open a new one. Give each profile a unique label and directory.
 include::./util/conditional-options-header.adoc[]
 
 -h, --help:: Print help
---profile <profile>:: Use the named entry in [chrome.profiles] regardless of workspace.
+--profile <profile>:: Use the named entry in [chrome.profiles] regardless of the Mac or workspace.
 // end::body[]
 
 include::util/man-footer.adoc[]
