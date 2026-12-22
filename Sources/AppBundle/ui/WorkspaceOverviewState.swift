@@ -66,8 +66,9 @@ func overviewTargetHints(workspaces: [OverviewWorkspace], preferences: Config) -
         } else if !free.isEmpty {
             keys[name] = String(free.removeFirst())
         } else {
-            // Terminate base-10 numbers so xw1a can never be a prefix of xw10a.
-            keys[name] = "xw\(overflow)a"
+            // Window hints after X start with a letter other than W. Use X0–X9 first,
+            // then keep the XW prefix and final A so XW10A can't trigger while typing XW100A.
+            keys[name] = overflow < 10 ? "x\(overflow)" : "xw\(overflow)a"
             overflow += 1
         }
     }

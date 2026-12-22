@@ -27,6 +27,10 @@ It lists every workspace that has windows, plus the focused workspace.
 The overview opens right away. Window thumbnails need the Screen Recording permission (`System Settings -> Privacy & Security -> Screen & System Audio Recording`). The *Window previews* row on the *Appearance* tab of Airlock's Settings window shows whether Airlock has it and takes you there.
 Without it the overview shows app icons instead, and never asks for the permission by itself.
 
+Airlock assigns hints to persistent workspaces in configuration order, including empty ones.
+This keeps their hints stable as windows open and close.
+After the single keys run out, the next ten workspaces get `X0` through `X9`, followed by longer hints starting with `XW`.
+
 While the overview is open:
 
 * `Left` and `Right` select a workspace. The window list scrolls to its windows.
