@@ -177,6 +177,27 @@ final class WorkspaceOverviewTest: XCTestCase {
         }
     }
 
+    func testWorkspaceHintsUseXAndADigitAfterSingleKeysRunOut() {
+        config.persistentWorkspaces = .init("123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init))
+        config.persistentWorkspaces.append(contentsOf: (10 ... 20).map(String.init))
+        let state = WorkspaceOverviewState(workspaces: [
+            workspace("1", windows: [1], isFocused: true),
+            workspace("10", windows: [2]),
+            workspace("11", windows: [3]),
+            workspace("19", windows: [4]),
+            workspace("20", windows: [5]),
+        ])
+        assertEquals(state.typeHint("1"), .workspace("1"))
+        assertNil(state.typeHint("x"))
+        assertEquals(state.typeHint("0"), .workspace("10"))
+        assertNil(state.typeHint("x"))
+        assertEquals(state.typeHint("1"), .workspace("11"))
+        assertEquals(state.hints[.workspace("19")], "x9")
+        assertEquals(state.hints[.workspace("20")], "xw10a")
+        assertNil(state.typeHint("x"))
+        assertEquals(state.typeHint("s"), .window(1))
+    }
+
     func testTypingAHintOpensItsTarget() {
         let state = WorkspaceOverviewState(workspaces: [
             workspace("1", windows: Array(10 ..< 20), isFocused: true),
