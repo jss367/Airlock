@@ -7,7 +7,7 @@ import SwiftUI
 // The functions other files call keep their original "Mission Control" names. The feature itself
 // is the workspace overview, so it isn't confused with the macOS Mission Control.
 
-@MainActor private var workspaceOverviewPanel: WorkspaceOverviewPanel?
+@MainActor private var workspaceOverviewPanels: [WorkspaceOverviewPanel] = []
 /// The open overview. Unit tests open it without a panel
 @MainActor private var workspaceOverviewState: WorkspaceOverviewState?
 @MainActor private let workspaceOverviewFocusMonitor = WorkspaceOverviewFocusMonitor()
@@ -44,24 +44,30 @@ func toggleMissionControl() {
         : [:]
     workspaceOverviewTitleCache = workspaceOverviewTitleCache.filter { Window.get(byId: $0.key) != nil }
 
-    let screen = NSScreen.main
+    let screens = NSScreen.screens
+    let displays = WorkspaceOverviewDisplay.panels(
+        frames: screens.map(\.frame),
+        activeIndex: NSScreen.main.flatMap { screens.firstIndex(of: $0) } ?? 0,
+        mode: config.multiMonitor.workspaceOverview,
+    )
+    guard isUnitTest || !displays.isEmpty else { return }
     let state = WorkspaceOverviewState(
         workspaces: buildOverviewWorkspaces(),
         thumbnails: workspaceOverviewThumbnailCache,
-        gridColumns: WorkspaceOverviewLayout.gridColumns(availableWidth: screen?.frame.width ?? 1440),
+        displays: displays,
     )
     workspaceOverviewState = state
     if isUnitTest { return }
 
-    workspaceOverviewFocusMonitor.start {
+    workspaceOverviewFocusMonitor.start(onScreensChanged: { dismissMissionControl() }) {
         dismissMissionControl(restoreFocus: false)
     }
-    // The panel opens right away with cached thumbnails and placeholders, and fresh captures fill in
-    // behind it. The panel can't end up in them: captureWindowImages captures each window by itself
-    let panel = WorkspaceOverviewPanel(state: state, screen: screen)
-    workspaceOverviewPanel = panel
-    panel.show()
-    panel.loadWindowDetails(captureThumbnails: canCaptureWindows)
+    // Only the active panel installs a key monitor and loads details. The other panels observe
+    // the same selection, hints, titles, and thumbnails.
+    workspaceOverviewPanels = displays.map { WorkspaceOverviewPanel(state: state, display: $0) }
+    for panel in workspaceOverviewPanels.dropFirst() { panel.orderFrontRegardless() }
+    workspaceOverviewPanels.first?.show()
+    workspaceOverviewPanels.first?.loadWindowDetails(captureThumbnails: canCaptureWindows)
 }
 
 /// Pass `restoreFocus: false` when something else already took focus.
@@ -71,9 +77,9 @@ func dismissMissionControl(restoreFocus: Bool = true) {
     guard isMissionControlOpen else { return }
     workspaceOverviewFocusMonitor.stop()
     workspaceOverviewState = nil
-    let panel = workspaceOverviewPanel
-    workspaceOverviewPanel = nil
-    panel?.close()
+    let panels = workspaceOverviewPanels
+    workspaceOverviewPanels = []
+    for panel in panels { panel.close() }
     if restoreFocus {
         focus.windowOrNil?.nativeFocus()
     }
@@ -104,7 +110,8 @@ private func buildOverviewWorkspaces() -> [OverviewWorkspace] {
 
     var iconsByPid: [Int32: NSImage?] = [:]
     return workspacesForUi().map { workspace in
-        let monitorRect = workspace.workspaceMonitor.rect
+        let monitor = workspace.workspaceMonitor
+        let monitorRect = monitor.rect
         let windows = workspace.allLeafWindowsRecursive.map { window in
             let pid = window.app.pid
             let icon = iconsByPid[pid] ?? NSRunningApplication(processIdentifier: pid)?.icon
@@ -137,6 +144,7 @@ private func buildOverviewWorkspaces() -> [OverviewWorkspace] {
             isFocused: workspace.name == focusedWorkspaceName,
             windows: windows,
             monitorAspectRatio: monitorRect.height > 0 ? monitorRect.width / monitorRect.height : 1.6,
+            monitorId: monitor.monitorAppKitNsScreenScreensId,
         )
     }
 }
@@ -181,21 +189,19 @@ private final class WorkspaceOverviewPanel: NSPanelHud {
     private let keyMonitor = PanelKeyMonitor()
     private var detailTasks: [Task<Void, Never>] = []
 
-    // Hover tracking and VoiceOver only reach the cards and tiles of a key window
+    // Any panel can take focus when clicked. One local key monitor handles the whole overview.
     override var canBecomeKey: Bool { true }
 
-    init(state: WorkspaceOverviewState, screen: NSScreen?) {
+    init(state: WorkspaceOverviewState, display: WorkspaceOverviewDisplay) {
         self.state = state
         super.init()
         let content = WorkspaceOverviewContent(
             state: state,
-            width: screen?.frame.width ?? 1440,
+            display: display,
             onActivate: { [state] in activateOverviewTarget($0, from: state) },
         )
         self.contentView = NSHostingView(rootView: content)
-        if let screen {
-            self.setFrame(screen.frame, display: true)
-        }
+        self.setFrame(display.frame, display: true)
 
         self.level = .floating
         self.backgroundColor = .clear

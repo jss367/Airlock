@@ -3,12 +3,15 @@ import SwiftUI
 
 struct WorkspaceOverviewContent: View {
     @ObservedObject var state: WorkspaceOverviewState
-    let width: CGFloat
+    let display: WorkspaceOverviewDisplay
     let onActivate: @MainActor (WorkspaceOverviewTarget) -> Void
     @State private var isVisible: Bool = false
 
+    private var width: CGFloat { display.frame.width }
+    private var workspaces: [OverviewWorkspace] { state.workspaces.filter(display.includes) }
+
     private var tileWidth: CGFloat {
-        WorkspaceOverviewLayout.tileWidth(availableWidth: width, columns: state.gridColumns)
+        WorkspaceOverviewLayout.tileWidth(availableWidth: width, columns: display.columns)
     }
 
     var body: some View {
@@ -20,7 +23,13 @@ struct WorkspaceOverviewContent: View {
             VStack(spacing: 20) {
                 workspaceBar
                     .padding(.top, 40)
-                windowGrid
+                if workspaces.isEmpty {
+                    Text("No windows on this monitor")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    windowGrid
+                }
                 Text("←  → workspaces     ↓ or Tab windows     Return open     type a hint to jump     Esc close")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -43,11 +52,11 @@ struct WorkspaceOverviewContent: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) {
-                    ForEach(Array(state.workspaces.enumerated()), id: \.element.id) { index, workspace in
+                    ForEach(workspaces) { workspace in
                         WorkspaceCard(
                             workspace: workspace,
                             thumbnails: state.thumbnails,
-                            isSelected: index == state.selectedWorkspaceIndex && state.selectedWindowIndex == nil,
+                            isSelected: workspace.id == state.selectedWorkspace?.id && state.selectedWindowIndex == nil,
                             hint: state.hints[.workspace(workspace.name)],
                             typedHint: state.typedHint,
                             action: { onActivate(.workspace(workspace.name)) },
@@ -60,10 +69,10 @@ struct WorkspaceOverviewContent: View {
                 .frame(minWidth: width) // center the bar when it's narrower than the screen
             }
             .task {
-                if let workspace = state.selectedWorkspace { proxy.scrollTo(workspace.id, anchor: .center) }
+                if let workspace = state.selectedWorkspace, display.includes(workspace) { proxy.scrollTo(workspace.id, anchor: .center) }
             }
             .onChange(of: state.selectedWorkspaceIndex) {
-                guard let workspace = state.selectedWorkspace else { return }
+                guard let workspace = state.selectedWorkspace, display.includes(workspace) else { return }
                 withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(workspace.id, anchor: .center) }
             }
         }
@@ -75,15 +84,15 @@ struct WorkspaceOverviewContent: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    ForEach(Array(state.workspaces.enumerated()), id: \.element.id) { index, workspace in
+                    ForEach(workspaces) { workspace in
                         WorkspaceSection(
                             workspace: workspace,
                             thumbnails: state.thumbnails,
-                            columns: state.gridColumns,
+                            columns: display.columns,
                             tileWidth: tileWidth,
                             headerId: sectionId(workspace),
-                            isSelected: index == state.selectedWorkspaceIndex,
-                            selectedWindowIndex: index == state.selectedWorkspaceIndex ? state.selectedWindowIndex : nil,
+                            isSelected: workspace.id == state.selectedWorkspace?.id,
+                            selectedWindowIndex: workspace.id == state.selectedWorkspace?.id ? state.selectedWindowIndex : nil,
                             hints: state.hints,
                             typedHint: state.typedHint,
                             onActivate: onActivate,
@@ -109,9 +118,10 @@ struct WorkspaceOverviewContent: View {
 
     /// Bring the selected workspace's windows to the top, or the selected window into view
     private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard let workspace = state.selectedWorkspace, display.includes(workspace) else { return }
         if let window = state.selectedWindow {
             proxy.scrollTo(window.id)
-        } else if let workspace = state.selectedWorkspace {
+        } else {
             proxy.scrollTo(sectionId(workspace), anchor: .top)
         }
     }

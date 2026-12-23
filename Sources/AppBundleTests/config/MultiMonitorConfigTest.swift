@@ -9,6 +9,7 @@ final class MultiMonitorConfigTest: XCTestCase {
         assertEquals(errors.descriptions, [])
         assertEquals(config.appSwitchingScope, .workspace)
         assertEquals(config.multiMonitor, .default)
+        assertEquals(config.multiMonitor.workspaceOverview, .active)
         assertEquals(config.preventFocusStealing(monitorCount: 2), .crossWorkspace)
         assertEquals(config.appSwitchingScope(monitorCount: 2), .workspace)
     }
@@ -27,6 +28,19 @@ final class MultiMonitorConfigTest: XCTestCase {
         assertEquals(config.appSwitchingScope(monitorCount: 1), .workspace)
         assertEquals(config.preventFocusStealing(monitorCount: 2), .off)
         assertEquals(config.appSwitchingScope(monitorCount: 3), .all)
+    }
+
+    func testWorkspaceOverviewModes() {
+        for mode in [WorkspaceOverviewMode.active, .mirror, .perMonitor] {
+            let (config, errors) = parseConfig("""
+                [multi-monitor]
+                    workspace-overview = '\(mode.rawValue)'
+                """)
+            assertEquals(errors.descriptions, [])
+            assertEquals(config.multiMonitor.workspaceOverview, mode)
+        }
+        let (_, errors) = parseConfig("multi-monitor.workspace-overview = 'elsewhere'")
+        XCTAssertTrue(errors.descriptions.contains { $0.contains("workspace-overview 'elsewhere'") })
     }
 
     func testVisibleScopeParses() {

@@ -19,7 +19,7 @@ final class WorkspaceOverviewFocusMonitor {
         self.ownPid = ownPid
     }
 
-    func start(onFocusLost: @escaping @MainActor () -> Void) {
+    func start(onScreensChanged: @escaping @MainActor () -> Void = {}, onFocusLost: @escaping @MainActor () -> Void) {
         stop()
         let resignObserver = appNotifications.addObserver(
             forName: NSApplication.didResignActiveNotification,
@@ -41,7 +41,15 @@ final class WorkspaceOverviewFocusMonitor {
             let isOwnActivation = app?.processIdentifier == ownPid
             MainActor.assumeIsolated { if !isOwnActivation { onFocusLost() } }
         }
-        observers = [(appNotifications, resignObserver), (workspaceNotifications, activateObserver)]
+        // A disconnected display would otherwise leave its panel and keyboard targets behind.
+        let screenObserver = appNotifications.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main,
+        ) { _ in
+            MainActor.assumeIsolated { onScreensChanged() }
+        }
+        observers = [(appNotifications, resignObserver), (workspaceNotifications, activateObserver), (appNotifications, screenObserver)]
     }
 
     func stop() {

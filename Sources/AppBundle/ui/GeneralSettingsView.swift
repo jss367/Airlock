@@ -134,10 +134,10 @@ struct GeneralSettingsPane: View {
         }
     }
 
-    /// The `[multi-monitor]` table. Each picker can also leave its key unset, which keeps the value above
+    /// The `[multi-monitor]` table. The first two pickers can inherit the value above
     private var multiMonitorSection: some View {
         SettingsSection(title: "With more than one monitor") {
-            Text("While more than one monitor is connected, these replace the settings above. \(multiMonitorStatus)")
+            Text(multiMonitorStatus)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -171,6 +171,22 @@ struct GeneralSettingsPane: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            Divider()
+            SettingsRow(
+                title: "Workspace overview",
+                summary: "Show all workspaces on the active monitor, mirror them on every monitor, or show each monitor’s own workspaces.",
+            ) {
+                Picker("Workspace overview with more than one monitor", selection: Binding(
+                    get: { config.multiMonitor.workspaceOverview },
+                    set: { setSettingsValue(table: multiMonitorTableKey, key: "workspace-overview", value: "'\($0.rawValue)'") },
+                )) {
+                    Text("Active monitor only").tag(WorkspaceOverviewMode.active)
+                    Text("Mirror on all monitors").tag(WorkspaceOverviewMode.mirror)
+                    Text("Per monitor").tag(WorkspaceOverviewMode.perMonitor)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             monitorCount = connectedMonitorCount
@@ -179,8 +195,8 @@ struct GeneralSettingsPane: View {
 
     private var multiMonitorStatus: String {
         monitorCount > 1
-            ? "\(monitorCount) monitors are connected, so they apply now."
-            : "One monitor is connected, so they don't apply now."
+            ? "\(monitorCount) monitors are connected. These settings apply now."
+            : "These settings will apply when you connect another monitor."
     }
 
     private var runningStatus: some View {

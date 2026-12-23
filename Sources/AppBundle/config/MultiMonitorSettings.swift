@@ -2,11 +2,17 @@ import AppKit
 import Common
 import TOMLKit
 
-/// The `[multi-monitor]` table. Each value set here replaces the top-level value of the same key
-/// while more than one monitor is connected. An unset value leaves the top-level one in effect.
+enum WorkspaceOverviewMode: String, Sendable {
+    case active
+    case mirror
+    case perMonitor = "per-monitor"
+}
+
+/// Settings used while more than one monitor is connected. Optional overrides inherit the top-level value.
 struct MultiMonitorSettings: ConvenienceCopyable, Equatable, Sendable {
     var preventFocusStealing: PreventFocusStealingMode? = nil
     var appSwitchingScope: AppSwitchingScope? = nil
+    var workspaceOverview: WorkspaceOverviewMode = .active
 
     static let `default` = MultiMonitorSettings()
 }
@@ -14,6 +20,12 @@ struct MultiMonitorSettings: ConvenienceCopyable, Equatable, Sendable {
 let multiMonitorTableKey = "multi-monitor"
 
 private let multiMonitorParser: [String: any ParserProtocol<MultiMonitorSettings>] = [
+    "workspace-overview": Parser(\.workspaceOverview) { raw, backtrace in
+        parseString(raw, backtrace).flatMap {
+            WorkspaceOverviewMode(rawValue: $0)
+                .orFailure(.semantic(backtrace, "Can't parse workspace-overview '\($0)'. Expected: active|mirror|per-monitor"))
+        }
+    },
     "prevent-focus-stealing": Parser(\.preventFocusStealing) { parsePreventFocusStealing($0, $1).map(Optional.some) },
     "app-switching-scope": Parser(\.appSwitchingScope) { parseAppSwitchingScope($0, $1).map(Optional.some) },
 ]

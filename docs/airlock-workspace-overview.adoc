@@ -22,6 +22,11 @@ airlock workspace-overview [-h|--help]
 The workspace overview is a full-screen view of your workspaces and their windows.
 It lists every workspace that has windows, plus the focused workspace.
 
+By default the overview opens on the active monitor only.
+In `[multi-monitor]`, set `workspace-overview` to `'mirror'` to show the full overview on every monitor, or `'per-monitor'` to show each monitor's own workspaces.
+With either setting, hints and keyboard selection are shared across monitors. Click a target on any monitor to open it.
+Set `workspace-overview` to `'active'` to restore the default.
+
 [[mission-control]]Deprecated name: `mission-control`. It still works, but the overview is Airlock's own and is unrelated to the macOS Mission Control.
 
 The overview opens right away. Window thumbnails need the Screen Recording permission (`System Settings -> Privacy & Security -> Screen & System Audio Recording`). The *Window previews* row on the *Appearance* tab of Airlock's Settings window shows whether Airlock has it and takes you there.
