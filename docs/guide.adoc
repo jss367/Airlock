@@ -134,6 +134,20 @@ The Settings window has three tabs. *General* has the feature switches. *Shortcu
 [#workspace-preferences]
 === Workspace shortcuts and labels
 
+Give a workspace a nickname to make its letter easier to remember. Add the following table to your config, using your existing workspace names as keys.
+
+[source,toml]
+----
+[workspace-nicknames]
+M = "Money"
+W = "Work"
+1 = "Home"
+----
+
+The overview and quick switcher show `M(oney)`, `W(ork)`, and `1 (Home)`. Airlock shortens the nickname when it starts with the workspace's single letter, ignoring case.
+Search for `money` in the quick switcher to find workspace `M` and its windows. The menu bar still shows `M`, and commands, shortcuts, and overview hints stay the same.
+Nicknames are optional and do not create workspaces.
+
 The overview assigns workspace hints before assigning window hints. To keep a particular key across changes to the workspace list, assign it below. Hints are single letters or digits, case-insensitive. Airlock reserves X for longer hints. Icons are text or emoji. Colors use six hexadecimal digits.
 
 [source,toml]

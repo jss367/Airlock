@@ -102,6 +102,7 @@ private let workspacesShorthandKey = "workspaces"
 // 2. Prefer commands and commands flags over toml options if possible
 private let configParser: [String: any ParserProtocol<Config>] = [
     "workspace-hints": Parser(\.workspaceHints, parseWorkspaceHints),
+    "workspace-nicknames": Parser(\.workspaceNicknames, parseWorkspaceNicknames),
     "workspace-icons": Parser(\.workspaceIcons, parseWorkspaceStrings),
     "workspace-colors": Parser(\.workspaceColors, parseWorkspaceColors),
     "app-behavior": Parser(\.appBehavior, parseAppBehavior),

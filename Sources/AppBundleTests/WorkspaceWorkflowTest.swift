@@ -57,10 +57,29 @@ final class WorkspaceWorkflowTest: XCTestCase {
 
     func testInvalidPreferencesReportErrors() {
         for text in ["[workspace-hints]\nA = 'd'\nB = 'D'", "[workspace-hints]\nA = 'x'",
+                     "[workspace-nicknames]\nA = 1", "[workspace-nicknames]\nA = '   '",
+                     "[workspace-nicknames]\nA = \"One\\nTwo\"", "[workspace-nicknames]\nprev = 'Previous'",
                      "[workspace-colors]\nA = 'yellow'", "[app-behavior]\nApp = 'unknown'", "[app-workspaces]\nApp = 'prev'"]
         {
             XCTAssertFalse(parseConfig(text).errors.isEmpty, text)
         }
+    }
+
+    func testRenameMovesNicknameWithWorkspaceAndPreservesItsText() {
+        let text = """
+            [workspace-nicknames]
+            M = "Money"
+            W = "M"
+            [mode.main.binding]
+            """
+        let (original, errors) = parseConfig(text, mergeWithDefaults: false)
+        XCTAssertEqual(errors, [])
+        XCTAssertTrue(configStillReferences(original, workspace: "M"))
+        let renamed = renameWorkspaceInConfig(text, from: "M", to: "F")
+        let (parsed, renameErrors) = parseConfig(renamed, mergeWithDefaults: false)
+        XCTAssertEqual(renameErrors, [])
+        XCTAssertFalse(configStillReferences(parsed, workspace: "M"))
+        XCTAssertEqual(parsed.workspaceNicknames, ["F": "Money", "W": "M"])
     }
 
     func testHintsStayStableAcrossWindowCountsAndArePrefixFree() {

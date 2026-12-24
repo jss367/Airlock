@@ -97,6 +97,11 @@ shared-workspaces = []
 # A callback that runs every time binding mode changes
 on-mode-changed = []
 
+# Optional nicknames in the overview and quick switcher. Keep using M and W in commands.
+# [workspace-nicknames]
+#     M = "Money"
+#     W = "Work"
+
 # These settings apply while more than one monitor is connected.
 # For ctrl-option-w, 'active' (default) uses only the active monitor, 'mirror' shows
 # the full overview on every monitor, and 'per-monitor' shows each monitor's own workspaces.

@@ -114,8 +114,30 @@ final class QuickSwitcherTest: XCTestCase {
 
     // MARK: - Ranking
 
+    @MainActor
+    func testNicknameFindsWorkspaceAndItsWindowsEvenAfterTitleLoads() {
+        setUpWorkspacesForTests()
+        config.persistentWorkspaces = ["M", "W"]
+        config.workspaceNicknames = ["M": "Money", "W": "Work"]
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "M").rootTilingContainer)
+        _ = Workspace.get(byName: "W")
+        let model = QuickSwitcherModel(scope: .all, items: quickSwitcherTreeItems(titles: [:]), pointerLocation: { .zero })
+        assertEquals(model.rows.map(\.id), ["win-1", "ws-M"])
+        model.query = "money"
+        assertEquals(model.rows.map(\.id), ["ws-M", "win-1"])
+        assertEquals(model.selectedItem?.title, "M (Money)")
+        model.setTitle("Invoice", forWindow: 1)
+        model.query = "money invoice"
+        assertEquals(model.rows.map(\.id), ["win-1"])
+        assertEquals(model.selectedItem?.subtitle, "\(TestApp.shared.name!) · Workspace M (Money)")
+        model.query = "work"
+        assertEquals(model.selectedItem?.id, "ws-W")
+        model.query = "M"
+        assertEquals(model.selectedItem?.id, "ws-M")
+    }
+
     private static func window(_ id: UInt32, _ title: String?, app: String, workspace: String = "1") -> SwitcherItem {
-        .window(id: id, title: title, appName: app, workspaceName: workspace, iconPath: nil)
+        .window(id: id, title: title, appName: app, workspace: .init(name: workspace, nickname: nil), iconPath: nil)
     }
 
     private static func app(_ name: String) -> SwitcherItem {
@@ -149,7 +171,7 @@ final class QuickSwitcherTest: XCTestCase {
     func testSectionWithBestMatchComesFirst() {
         let items = [
             Self.window(1, "Release notes", app: "Safari"),
-            SwitcherItem.workspace(name: "notes", appNames: ["Safari"], detail: "Empty"),
+            SwitcherItem.workspace(.init(name: "notes", nickname: nil), appNames: ["Safari"], detail: "Empty"),
             Self.app("Notes"),
         ]
         // Without a query: windows, workspaces, apps
@@ -160,7 +182,7 @@ final class QuickSwitcherTest: XCTestCase {
 
     func testWorkspaceIsFoundByItsAppsBelowTheirWindows() {
         let items = [
-            SwitcherItem.workspace(name: "3", appNames: ["Mail", "Safari"], detail: "Empty"),
+            SwitcherItem.workspace(.init(name: "3", nickname: nil), appNames: ["Mail", "Safari"], detail: "Empty"),
             Self.window(1, "Inbox", app: "Mail", workspace: "3"),
         ]
         assertEquals(rankSwitcherItems(items, query: "mail").map(\.id), ["win-1", "ws-3"])

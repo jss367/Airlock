@@ -45,6 +45,14 @@ func parseWorkspaceStrings(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _
     }
 }
 
+func parseWorkspaceNicknames(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: inout [TomlParseError]) -> [String: String] {
+    let nicknames = parseWorkspaceStrings(raw, path, &errors).mapValues { $0.trimmingCharacters(in: .whitespaces) }
+    for (key, value) in nicknames where value.isEmpty || value.contains(where: \.isNewline) {
+        errors.append(.semantic(path + .key(key), "Use a nonempty, single-line nickname"))
+    }
+    return nicknames
+}
+
 let hintCharacters = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 func parseWorkspaceHints(_ raw: TOMLValueConvertible, _ path: TomlBacktrace, _ errors: inout [TomlParseError]) -> [String: String] {
@@ -76,4 +84,36 @@ func workspaceLabel(_ name: String) -> Text {
     let label = Text(verbatim: icon + name)
     if let color = workspaceColor(config.workspaceColors[name]) { return label.foregroundStyle(color) }
     return label
+}
+
+/// The overview and Quick Switcher have room for nicknames. Compact labels keep the workspace name alone.
+struct WorkspaceDisplayName: Hashable {
+    let name: String
+    let nickname: String?
+
+    /// Keep the word intact for VoiceOver and window subtitles.
+    var fullName: String {
+        nickname.map { "\(name) (\($0))" } ?? name
+    }
+
+    var suffix: String {
+        guard let nickname else { return "" }
+        if name.count == 1, name.first?.isLetter == true, nickname.prefix(1).lowercased() == name.lowercased() {
+            return "(\(nickname.dropFirst()))"
+        }
+        return " (\(nickname))"
+    }
+
+    @MainActor var label: Text {
+        let base = workspaceLabel(name)
+        guard nickname != nil else { return base }
+        return Text("\(base.bold())\(Text(verbatim: suffix).foregroundStyle(.secondary))")
+    }
+}
+
+extension Config {
+    func workspaceDisplayName(_ name: String) -> WorkspaceDisplayName {
+        let nickname = workspaceNicknames[name]?.takeIf { $0.caseInsensitiveCompare(name) != .orderedSame }
+        return WorkspaceDisplayName(name: name, nickname: nickname)
+    }
 }
