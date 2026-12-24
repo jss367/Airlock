@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airlock · Workspace and window manager for Mac</title>
+  <meta name="description" content="Keep Command-Tab in your current workspace. Switch between projects, bring a window over, and tile apps across monitors with Airlock for Mac.">
+  <link rel="canonical" href="https://jss367.github.io/Airlock/">
+  <link rel="icon" href="airlock-icon.webp">
+  <meta property="og:title" content="Airlock · Workspace and window manager for Mac">
+  <meta property="og:image" content="https://jss367.github.io/Airlock/airlock.webp">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="airlock-icon.webp" alt="" width="56" height="56">Airlock</a>
+    <nav aria-label="Resources">
+      <a href="#setup">Setup</a>
+      <a href="https://github.com/jss367/Airlock/blob/main/docs/guide.adoc">User guide</a>
+      <a href="https://github.com/jss367/Airlock">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <div>
+        <h1 id="headline">One workspace<br><span>at a time.</span></h1>
+        <p>Airlock keeps Command-Tab inside your current Mac workspace. Switch between work apps without cycling through personal windows.</p>
+        <a class="download" href="https://github.com/jss367/Airlock/releases/download/v0.21.0/Airlock-app-v0.21.0.zip">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          Download for Mac
+        </a>
+        <p class="details">macOS 26 or later · Apple silicon and Intel<br>
+          <a href="https://github.com/jss367/Airlock/releases/tag/v0.21.0">v0.21.0</a> · 13 MB ZIP · <a href="https://github.com/jss367/Airlock/releases">All releases</a>
+        </p>
+      </div>
+      <figure>
+        <video controls playsinline preload="metadata" width="940" height="610" src="airlock.mp4" poster="airlock.webp" aria-label="Airlock workspace switching demo" aria-describedby="demo">
+          <a href="airlock.mp4">Watch the demo</a>
+        </video>
+        <figcaption id="demo">Watch a chat window move from Home to Work in 10 seconds.</figcaption>
+      </figure>
+    </section>
+    <section class="keys" aria-label="Workspace shortcuts">
+      <div>
+        <kbd>⌘ Tab</kbd>
+        <h2>Stay in your workspace</h2>
+        <p>Hold Command and press Tab to cycle through the apps in front of you. Release Command to switch.</p>
+      </div>
+      <div>
+        <kbd>Space</kbd>
+        <h2>Look across workspaces</h2>
+        <p>With the switcher open, press Space to see every workspace. Select a window and release Command to visit it.</p>
+      </div>
+      <div>
+        <kbd>Return</kbd>
+        <h2>Bring a window here</h2>
+        <p>Press Return instead to pull the selected window into your workspace. Choose Send Window Back in the menu bar when you’re done.</p>
+      </div>
+    </section>
+    <section id="setup">
+      <h2>Set up Airlock</h2>
+      <ol>
+        <li>Unzip the download, move Airlock to Applications, and open it.</li>
+        <li>In System Settings, open <strong>Privacy &amp; Security</strong>, then <strong>Accessibility</strong>. Enable Airlock so it can manage windows.</li>
+        <li>Choose <strong>Try Workspace Switching</strong> in the welcome window to practice with sample apps. The <a href="https://github.com/jss367/Airlock/blob/main/docs/guide.adoc">user guide</a> covers tiling, multiple displays, and custom shortcuts.</li>
+      </ol>
+    </section>
+  </main>
+  <footer>
+    <a href="https://juliussimonelli.com/">Julius Simonelli</a>
+    <a href="https://github.com/jss367/Airlock/issues">Report an issue</a>
+  </footer>
+</body>
+</html>
