@@ -101,7 +101,7 @@ With one monitor the same configuration still works: the shared workspaces are a
 
 Some settings work better depending on how many monitors you have.
 With one monitor you might want strict workspace isolation, and with several you might want to move between workspaces freely.
-Values in the `[multi-monitor]` table replace the top-level ones while more than one monitor is connected.
+The `[multi-monitor]` table can override `prevent-focus-stealing` and `app-switching-scope` while more than one monitor is connected.
 When you go back to one monitor, the top-level values apply again. There is nothing to reload.
 
 [source,toml]
@@ -112,10 +112,18 @@ app-switching-scope = 'workspace'
 [multi-monitor]
     prevent-focus-stealing = 'off'
     app-switching-scope = 'all'
+    workspace-overview = 'mirror'
 ----
 
-The table supports `prevent-focus-stealing` and `app-switching-scope`. A key left out of the table keeps its top-level value.
-*Settings → General* has the same choices under *With more than one monitor*, where *Same as above* leaves the key out.
+In *Settings → General → With more than one monitor*, choose *Same as above* for either override to keep its top-level value.
+In the same section, you can choose where `ctrl-option-w` opens the workspace overview.
+The corresponding `workspace-overview` key belongs in `[multi-monitor]`.
+
+* `active` (default) shows all workspaces on the active monitor only.
+* `mirror` shows the same workspaces and selection on every monitor.
+* `per-monitor` shows each workspace on its assigned monitor, including hidden workspaces with windows. On the workspace bar, Left and Right move between monitors when you reach the end of a row.
+
+All monitors share one set of keyboard hints. You can click a workspace or window on any monitor. Opening a selection or dismissing the overview closes it everywhere.
 
 The workspace overview shows every workspace that has windows, with a thumbnail of each window. Use `ctrl-option-w`, open it from the menu bar, or bind xref:commands.adoc#workspace-overview[workspace-overview] to a key; the same key closes it. The arrow keys move across workspaces and into their windows, and `Return` opens the selection. Each workspace and window also shows a hint with letters or digits; type it to jump straight there. It is Airlock's own view and is separate from the macOS Mission Control (see <<a-note-on-mission-control>>).
 

@@ -42,6 +42,73 @@ final class WorkspaceOverviewTest: XCTestCase {
         assertEquals(isMissionControlOpen, true)
     }
 
+    // MARK: Multiple monitors
+
+    private let screens = [
+        CGRect(x: 0, y: 0, width: 1728, height: 1117),
+        CGRect(x: -900, y: 0, width: 900, height: 1440),
+    ]
+
+    func testActiveOverviewShowsAllWorkspacesOnTheActiveScreenOnly() {
+        let displays = WorkspaceOverviewDisplay.panels(frames: screens, activeIndex: 1, mode: .active)
+        assertEquals(displays.map(\.frame), [screens[1]])
+        assertNil(displays.first?.monitorId)
+        assertEquals(displays.first?.columns, 3)
+    }
+
+    func testSingleScreenAlwaysShowsTheFullOverview() {
+        for mode in [WorkspaceOverviewMode.active, .mirror, .perMonitor] {
+            let displays = WorkspaceOverviewDisplay.panels(frames: [screens[0]], activeIndex: 0, mode: mode)
+            assertEquals(displays.map(\.frame), [screens[0]])
+            assertNil(displays.first?.monitorId)
+            assertEquals(displays.first?.columns, 6)
+        }
+    }
+
+    func testMirroredOverviewSharesRowsAndSelectionAcrossDifferentScreenSizes() {
+        let displays = WorkspaceOverviewDisplay.panels(frames: screens, activeIndex: 1, mode: .mirror)
+        assertEquals(displays.map(\.frame), [screens[1], screens[0]])
+        assertEquals(displays.map(\.columns), [3, 3])
+        let state = WorkspaceOverviewState(workspaces: [
+            workspace("1", windows: [10, 11, 12, 13], isFocused: true),
+            workspace("2", windows: [20], monitorId: 2),
+        ], displays: displays)
+        for display in displays {
+            assertEquals(state.workspaces.filter(display.includes).map(\.name), ["1", "2"])
+        }
+        state.move(.down)
+        state.move(.down)
+        assertEquals(state.selectedTarget, .window(13))
+        assertEquals(state.windowIdsFromSelectedWorkspace, [10, 11, 12, 13, 20])
+    }
+
+    func testPerMonitorNavigationFollowsScreenPositionsAndLocalColumnCounts() {
+        let displays = WorkspaceOverviewDisplay.panels(frames: screens, activeIndex: 0, mode: .perMonitor)
+        let workspaces = [
+            workspace("1", windows: Array(10 ... 16), isFocused: true),
+            workspace("2", windows: [20], monitorId: 2),
+            workspace("3", windows: [30]),
+            workspace("4", windows: [40, 41, 42, 43], monitorId: 2),
+        ]
+        let state = WorkspaceOverviewState(workspaces: workspaces, displays: displays)
+        assertEquals(state.workspaces.filter(displays[0].includes).map(\.name), ["1", "3"])
+        assertEquals(state.workspaces.filter(displays[1].includes).map(\.name), ["2", "4"])
+        assertEquals(state.hints, WorkspaceOverviewState(workspaces: workspaces).hints)
+        assertEquals(state.selectedTarget, .workspace("1"))
+        state.move(.left)
+        assertEquals(state.selectedTarget, .workspace("4"))
+        state.move(.down)
+        state.move(.down)
+        assertEquals(state.selectedTarget, .window(43))
+        state.move(.up)
+        state.move(.up)
+        state.move(.right)
+        state.move(.down)
+        state.move(.down)
+        assertEquals(state.selectedTarget, .window(16))
+        assertEquals(state.typeHint("2"), .workspace("2"))
+    }
+
     // MARK: Workspace list
 
     func testNicknamesExpandLettersWithoutChangingJumpTargets() {
@@ -101,7 +168,7 @@ final class WorkspaceOverviewTest: XCTestCase {
     func testDownMovesIntoTheWindowsAndUpComesBack() {
         let state = WorkspaceOverviewState(
             workspaces: [workspace("1", windows: [10, 11, 12, 13, 14], isFocused: true)],
-            gridColumns: 3,
+            displays: [WorkspaceOverviewDisplay(frame: .zero, monitorId: nil, columns: 3)],
         )
         state.move(.down)
         assertEquals(state.selectedTarget, .window(10))
@@ -297,11 +364,12 @@ final class WorkspaceOverviewTest: XCTestCase {
         assertEquals(WorkspaceOverviewLayout.gridColumns(availableWidth: 0), 1)
     }
 
-    private func workspace(_ name: String, windows: [UInt32], isFocused: Bool = false) -> OverviewWorkspace {
+    private func workspace(_ name: String, windows: [UInt32], isFocused: Bool = false, monitorId: Int = 1) -> OverviewWorkspace {
         OverviewWorkspace(
             name: name,
             isFocused: isFocused,
             windows: windows.map { OverviewWindow(id: $0, appName: "App \($0)", title: "", icon: nil) },
+            monitorId: monitorId,
         )
     }
 }

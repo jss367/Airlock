@@ -26,6 +26,8 @@ struct OverviewWorkspace: Identifiable {
     var windows: [OverviewWindow]
     /// Width over height of the workspace's monitor
     var monitorAspectRatio: CGFloat = 1.6
+    /// One-based index in NSScreen.screens, including for a hidden workspace
+    var monitorId: Int = 1
 }
 
 /// What Return or a click opens
@@ -87,6 +89,34 @@ func overviewTargetHints(workspaces: [OverviewWorkspace], preferences: Config) -
 
 // MARK: - Layout
 
+struct WorkspaceOverviewDisplay {
+    let frame: CGRect
+    /// Nil shows the full overview. Otherwise only this monitor's workspaces are shown.
+    let monitorId: Int?
+    let columns: Int
+
+    func includes(_ workspace: OverviewWorkspace) -> Bool {
+        monitorId == nil || monitorId == workspace.monitorId
+    }
+
+    /// Frames are in NSScreen order. The first panel owns the keyboard and loads previews once.
+    static func panels(frames: [CGRect], activeIndex: Int, mode: WorkspaceOverviewMode) -> [Self] {
+        guard !frames.isEmpty else { return [] }
+        let active = frames.indices.contains(activeIndex) ? activeIndex : 0
+        let indices = mode == .active ? [active] : [active] + frames.indices.filter { $0 != active }
+        // Keep mirrored rows identical so Up and Down make sense on every display.
+        let sharedWidth = frames.map(\.width).min() ?? frames[active].width
+        return indices.map { index in
+            let frame = frames[index]
+            return Self(
+                frame: frame,
+                monitorId: mode == .perMonitor && frames.count > 1 ? index + 1 : nil,
+                columns: WorkspaceOverviewLayout.gridColumns(availableWidth: mode == .mirror ? sharedWidth : frame.width),
+            )
+        }
+    }
+}
+
 enum WorkspaceOverviewLayout {
     static let horizontalPadding: CGFloat = 40
     static let tileSpacing: CGFloat = 16
@@ -120,15 +150,23 @@ final class WorkspaceOverviewState: ObservableObject {
     @Published private(set) var typedHint = ""
     /// What to type to open each workspace and window: workspaces first, then windows in list order
     let hints: [WorkspaceOverviewTarget: String]
-    let gridColumns: Int
+    private let displays: [WorkspaceOverviewDisplay]
 
     /// With dozens of persistent workspaces most are empty, so only the focused one is listed without windows
-    init(workspaces: [OverviewWorkspace], thumbnails: [UInt32: CGImage] = [:], gridColumns: Int = 1) {
-        let listed = workspaces.filter { $0.isFocused || !$0.windows.isEmpty }
+    init(workspaces: [OverviewWorkspace], thumbnails: [UInt32: CGImage] = [:], displays: [WorkspaceOverviewDisplay] = []) {
+        self.displays = displays
+        var listed = workspaces.filter { $0.isFocused || !$0.windows.isEmpty }
+        if displays.first?.monitorId != nil {
+            // Traverse each bar left to right before crossing to the next screen. Allocate hints
+            // in the original order so moving a monitor doesn't change the keys.
+            let ordered = displays.sorted {
+                $0.frame.minX == $1.frame.minX ? $0.frame.maxY > $1.frame.maxY : $0.frame.minX < $1.frame.minX
+            }
+            listed = ordered.flatMap { display in listed.filter(display.includes) }
+        }
         self.workspaces = listed
         self.selectedWorkspaceIndex = listed.firstIndex(where: \.isFocused) ?? 0
         self.thumbnails = thumbnails
-        self.gridColumns = max(1, gridColumns)
         self.hints = overviewTargetHints(workspaces: workspaces, preferences: config)
     }
 
@@ -164,6 +202,7 @@ final class WorkspaceOverviewState: ObservableObject {
             }
             return
         }
+        let gridColumns = displays.first { $0.includes(workspace) }?.columns ?? 1
         switch direction {
             case .left: selectedWindowIndex = max(0, index - 1)
             case .right: selectedWindowIndex = min(count - 1, index + 1)

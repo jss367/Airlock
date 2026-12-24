@@ -24,7 +24,13 @@ final class WorkspaceOverviewFocusMonitorTest: XCTestCase {
 
     func testAirlockActivatingForTheOverviewKeepsItOpen() {
         let notifications = NotificationCenter()
-        let monitor = WorkspaceOverviewFocusMonitor(appNotifications: notifications, workspaceNotifications: notifications)
+        // An unbundled test runner can have a different AppKit PID from ProcessInfo's PID.
+        let app = NSRunningApplication.current
+        let monitor = WorkspaceOverviewFocusMonitor(
+            appNotifications: notifications,
+            workspaceNotifications: notifications,
+            ownPid: app.processIdentifier,
+        )
         defer { monitor.stop() }
         var closes = 0
         monitor.start { closes += 1 }
@@ -33,9 +39,20 @@ final class WorkspaceOverviewFocusMonitorTest: XCTestCase {
         notifications.post(
             name: NSWorkspace.didActivateApplicationNotification,
             object: nil,
-            userInfo: [NSWorkspace.applicationUserInfoKey: NSRunningApplication.current],
+            userInfo: [NSWorkspace.applicationUserInfoKey: app],
         )
         XCTAssertEqual(closes, 0)
+    }
+
+    func testScreenChangesDismissOnlyTheOpenOverview() {
+        let notifications = NotificationCenter()
+        let monitor = WorkspaceOverviewFocusMonitor(appNotifications: notifications, workspaceNotifications: notifications)
+        var closes = 0
+        monitor.start(onScreensChanged: { closes += 1 }) { XCTFail("Focus did not change") }
+        notifications.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        monitor.stop()
+        notifications.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        XCTAssertEqual(closes, 1)
     }
 
     func testStoppedMonitorIgnoresFocusChanges() {
