@@ -217,8 +217,8 @@ private final class QuickSwitcherPanel: NSPanelHud, AppLauncherPresentation {
                     do {
                         try await runLightSession(model.scope.sessionEvent, token) {
                             switch item.kind {
-                                case .workspace(let name):
-                                    focusWorkspaceFromUi(Workspace.get(byName: name))
+                                case .workspace(let workspace):
+                                    focusWorkspaceFromUi(Workspace.get(byName: workspace.name))
                                 case .window(let id, _, _):
                                     if let window = Window.get(byId: id) {
                                         if bringHere { bringWindowHere(window) } else { focusWindowFromUi(window) }
@@ -372,7 +372,7 @@ private struct SwitcherRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Group {
-                    if case .workspace(let name) = item.kind { workspaceLabel(name) } else { Text(item.title) }
+                    if case .workspace(let workspace) = item.kind { workspace.label } else { Text(item.title) }
                 }
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(isSelected ? .white : .primary)
@@ -383,7 +383,8 @@ private struct SwitcherRow: View {
                     .lineLimit(1)
             }
             Spacer()
-            if case .window(_, _, let name) = item.kind {
+            if case .window(_, _, let workspace) = item.kind {
+                let name = workspace.name
                 if config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil {
                     workspaceLabel(name).font(.caption.bold())
                 }

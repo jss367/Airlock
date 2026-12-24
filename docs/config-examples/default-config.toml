@@ -104,6 +104,11 @@ shared-workspaces = []
 # A callback that runs every time binding mode changes
 on-mode-changed = []
 
+# Optional nicknames in the overview and quick switcher. Keep using M and W in commands.
+# [workspace-nicknames]
+#     M = "Money"
+#     W = "Work"
+
 # Built-in quick switcher panel (shows windows in the current workspace).
 # Set 'enabled = false' to disable the hotkey entirely (e.g., to free up
 # 'option-space' for tools like Raycast or Alfred).

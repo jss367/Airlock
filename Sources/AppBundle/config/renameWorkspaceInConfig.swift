@@ -79,7 +79,8 @@ func configStillReferences(_ config: Config, workspace name: String) -> Bool {
         config.onWindowDetected.flatMap { $0.rawRun ?? [] }
     return config.persistentWorkspaces.contains(name) ||
         config.sharedWorkspaces.contains(name) ||
-        config.workspaceHints[name] != nil || config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil ||
+        config.workspaceHints[name] != nil || config.workspaceNicknames[name] != nil ||
+        config.workspaceIcons[name] != nil || config.workspaceColors[name] != nil ||
         config.chrome.workspaces[name] != nil || config.chrome.workspacesByHost.values.contains { $0[name] != nil } ||
         config.appWorkspaces.values.contains(name) ||
         config.workspaceToMonitorForceAssignment[name] != nil ||
@@ -94,7 +95,10 @@ private func isWorkspaceNameKeyTable(_ table: String) -> Bool {
     workspaceNameKeyTables.contains(table) || table.hasPrefix("chrome.workspaces-by-host.")
 }
 
-private let workspaceNameKeyTables: Set<String> = ["chrome.workspaces", "workspace-hints", "workspace-icons", "workspace-colors", "workspaces.names", "workspace-to-monitor-force-assignment"]
+private let workspaceNameKeyTables: Set<String> = [
+    "chrome.workspaces", "workspace-hints", "workspace-nicknames", "workspace-icons", "workspace-colors",
+    "workspaces.names", "workspace-to-monitor-force-assignment",
+]
 private let rootCommandKeys: Set<String> = ["after-startup-command", "on-focus-changed", "on-mode-changed", "on-focused-monitor-changed"]
 
 private enum TomlField { case workspaceName, commands, other }

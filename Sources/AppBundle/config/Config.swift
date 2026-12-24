@@ -61,6 +61,7 @@ struct Config: ConvenienceCopyable {
     var sharedWorkspaces: OrderedSet<String> = []
 
     var workspaceHints: [String: String] = [:]
+    var workspaceNicknames: [String: String] = [:]
     var workspaceIcons: [String: String] = [:]
     var workspaceColors: [String: String] = [:]
     var appBehavior: [String: AppBehavior] = [:]

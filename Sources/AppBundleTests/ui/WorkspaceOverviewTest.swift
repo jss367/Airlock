@@ -44,6 +44,18 @@ final class WorkspaceOverviewTest: XCTestCase {
 
     // MARK: Workspace list
 
+    func testNicknamesExpandLettersWithoutChangingJumpTargets() {
+        config.workspaceNicknames = ["M": "Money", "W": "work", "Z": "Shared", "1": "1Password", "A": "a"]
+        for (name, expected) in [("M", "M(oney)"), ("W", "W(ork)"), ("Z", "Z (Shared)"), ("1", "1 (1Password)"), ("A", "A"), ("B", "B")] {
+            let display = config.workspaceDisplayName(name)
+            assertEquals(display.name + display.suffix, expected)
+        }
+        assertEquals(config.workspaceDisplayName("M").fullName, "M (Money)")
+        let state = WorkspaceOverviewState(workspaces: [workspace("M", windows: [10]), workspace("W", windows: [20])])
+        assertEquals(state.typeHint("m"), .workspace("M"))
+        assertEquals(state.typeHint("w"), .workspace("W"))
+    }
+
     func testEmptyWorkspacesAreLeftOutExceptTheFocusedOne() {
         let state = WorkspaceOverviewState(workspaces: [
             workspace("1", windows: [10]),

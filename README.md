@@ -25,7 +25,7 @@ The app switcher size can be changed in Settings → Appearance. App icons wrap 
 
 - **Workspace Templates → New Coding Project…** opens a folder in your chosen editor and Terminal alongside a browser. Save a layout of your own with **Save Current Workspace…**.
 - **Settings → General → App preferences** lets you bring an app here, visit it, open a window per workspace, follow a project folder, or assign it to a workspace.
-- **⌃⌥W** opens the overview. Pin your favorite hints, colors, and icons in the [workspace configuration](docs/guide.adoc#workspace-preferences).
+- **⌃⌥W** opens the overview. Set nicknames, hints, colors, and icons in the [workspace configuration](docs/guide.adoc#workspace-preferences).
 - **⌥Space** searches local windows and apps. **⌥Return** brings a selected window here. Start a query with `?` and press Return to search Google.
 - **Recent Activity** shows blocked focus requests and automatic moves. **Undo Last Window Action** reverses a move, summon, resize, or layout change.
 - **About Airlock → Welcome to Airlock → Try Workspace Switching** lets you practice with sample windows.

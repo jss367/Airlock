@@ -143,6 +143,8 @@ private struct WorkspaceCard: View {
     let action: () -> Void
     @State private var isHovered = false
 
+    private var displayName: WorkspaceDisplayName { config.workspaceDisplayName(workspace.name) }
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
@@ -154,7 +156,7 @@ private struct WorkspaceCard: View {
                     .overlay(alignment: .topLeading) { HintBadge(hint: hint, typed: typedHint) }
 
                 HStack(spacing: 6) {
-                    workspaceLabel(workspace.name)
+                    displayName.label
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -187,7 +189,7 @@ private struct WorkspaceCard: View {
     private var accessibilityLabel: String {
         let count = workspace.windows.count
         let windows = count == 0 ? "no windows" : count == 1 ? "1 window" : "\(count) windows"
-        return "Workspace \(workspace.name), \(windows)" + (workspace.isFocused ? ", current workspace" : "")
+        return "Workspace \(displayName.fullName), \(windows)" + (workspace.isFocused ? ", current workspace" : "")
     }
 }
 
@@ -271,12 +273,14 @@ private struct WorkspaceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            workspaceLabel(workspace.name)
+            let displayName = config.workspaceDisplayName(workspace.name)
+            displayName.label
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(isSelected ? .primary : .secondary)
+                .lineLimit(1)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityLabel("Workspace \(workspace.name)")
+                .accessibilityLabel("Workspace \(displayName.fullName)")
                 .id(headerId)
 
             if workspace.windows.isEmpty {
@@ -291,7 +295,7 @@ private struct WorkspaceSection: View {
                         let window = workspace.windows[index]
                         WindowTile(
                             window: window,
-                            workspaceName: workspace.name,
+                            workspaceName: displayName.fullName,
                             thumbnail: thumbnails[window.id],
                             width: tileWidth,
                             isSelected: index == selectedWindowIndex,

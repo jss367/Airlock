@@ -53,8 +53,8 @@ struct SwitcherSearchField {
 
 struct SwitcherItem: Identifiable {
     enum Kind: Hashable {
-        case window(id: UInt32, appName: String, workspaceName: String)
-        case workspace(name: String)
+        case window(id: UInt32, appName: String, workspace: WorkspaceDisplayName)
+        case workspace(WorkspaceDisplayName)
         case installedApp(url: URL, bundleIdentifier: String?)
         case webSearch(query: String)
     }
@@ -79,33 +79,40 @@ struct SwitcherItem: Identifiable {
     }
 
     /// `title` is the window's own title, nil while it hasn't been read yet
-    static func window(id: UInt32, title: String?, appName: String, workspaceName: String, iconPath: String?) -> SwitcherItem {
+    static func window(id: UInt32, title: String?, appName: String, workspace: WorkspaceDisplayName, iconPath: String?) -> SwitcherItem {
         // Many single-window apps title their window after themselves
         let title = title?.takeIf { !$0.isEmpty && $0 != appName }
-        let workspace = "Workspace \(workspaceName)"
+        let location = "Workspace \(workspace.fullName)"
         return SwitcherItem(
             id: "win-\(id)",
-            kind: .window(id: id, appName: appName, workspaceName: workspaceName),
+            kind: .window(id: id, appName: appName, workspace: workspace),
             title: title ?? appName,
-            subtitle: title == nil ? workspace : "\(appName) · \(workspace)",
+            subtitle: title == nil ? location : "\(appName) · \(location)",
             iconPath: iconPath,
-            searchFields: [title.map { SwitcherSearchField($0) }, SwitcherSearchField(appName), SwitcherSearchField(workspaceName, weight: 50)]
-                .compactMap(\.self),
+            searchFields: [
+                title.map { SwitcherSearchField($0) }, SwitcherSearchField(appName),
+                SwitcherSearchField(workspace.name, weight: 50),
+                workspace.nickname.map { SwitcherSearchField($0, weight: 50) },
+            ].compactMap(\.self),
             isListedWithoutQuery: true,
         )
     }
 
     /// `detail` describes a workspace without windows
-    static func workspace(name: String, appNames: [String], detail: String) -> SwitcherItem {
+    static func workspace(_ workspace: WorkspaceDisplayName, appNames: [String], detail: String) -> SwitcherItem {
         let apps = appNames.joined(separator: ", ")
         return SwitcherItem(
-            id: "ws-\(name)",
-            kind: .workspace(name: name),
-            title: name,
+            id: "ws-\(workspace.name)",
+            kind: .workspace(workspace),
+            title: workspace.fullName,
             subtitle: appNames.isEmpty ? detail : apps,
             iconPath: nil,
             // A workspace is also found by what's on it, below the windows themselves
-            searchFields: [SwitcherSearchField(name), SwitcherSearchField(apps, weight: 40)],
+            searchFields: [
+                SwitcherSearchField(workspace.name),
+                workspace.nickname.map { SwitcherSearchField($0) },
+                SwitcherSearchField(apps, weight: 40),
+            ].compactMap(\.self),
             isListedWithoutQuery: !appNames.isEmpty,
         )
     }
@@ -279,9 +286,9 @@ final class QuickSwitcherModel: ObservableObject {
     /// The window's real title arrived. It replaces the app name as the row title and becomes searchable
     func setTitle(_ title: String, forWindow windowId: UInt32) {
         guard let index = items.firstIndex(where: { $0.id == "win-\(windowId)" }),
-              case .window(_, let appName, let workspaceName) = items[index].kind
+              case .window(_, let appName, let workspace) = items[index].kind
         else { return }
-        let item = SwitcherItem.window(id: windowId, title: title, appName: appName, workspaceName: workspaceName, iconPath: items[index].iconPath)
+        let item = SwitcherItem.window(id: windowId, title: title, appName: appName, workspace: workspace, iconPath: items[index].iconPath)
         guard item.title != items[index].title else { return }
         items[index] = item
         refreshRows()
@@ -381,13 +388,13 @@ func quickSwitcherTreeItems(titles: [UInt32: String]) -> [SwitcherItem] {
             id: window.windowId,
             title: titles[window.windowId],
             appName: window.app.name?.takeIf { !$0.isEmpty } ?? "Unknown",
-            workspaceName: workspace.name,
+            workspace: config.workspaceDisplayName(workspace.name),
             iconPath: window.app.bundlePath,
         )
     }
     let workspaceItems = workspaces.map { workspace in
         SwitcherItem.workspace(
-            name: workspace.name,
+            config.workspaceDisplayName(workspace.name),
             appNames: workspace.allLeafWindowsRecursive.compactMap { $0.app.name?.takeIf { !$0.isEmpty } }.toSet().sorted(),
             detail: workspace.isVisible ? "Empty, on \(workspace.workspaceMonitor.name)" : "Empty",
         )
