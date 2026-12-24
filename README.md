@@ -1,5 +1,7 @@
 # Airlock [![Build](https://github.com/jss367/Airlock/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/jss367/Airlock/actions/workflows/build.yml)
 
+[Download Airlock for Mac and get started](https://jss367.github.io/Airlock/)
+
 Airlock is a workspace and tiling window manager for macOS, built around keeping each workspace focused on its own apps and windows.
 
 ![Airlock switches between Work apps, expands to all workspaces, and brings Chat over from Home](assets/workspace-switching.gif)
