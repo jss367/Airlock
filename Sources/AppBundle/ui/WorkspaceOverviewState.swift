@@ -55,7 +55,7 @@ func workspaceOverviewHints(count: Int, alphabet: [Character] = workspaceOvervie
     return Array(hints[used ..< used + count])
 }
 
-/// Allocate before hiding empty workspaces. Changing window counts never shifts a workspace key.
+/// Assign workspace keys before hiding empty workspaces so the keys stay stable.
 func overviewTargetHints(workspaces: [OverviewWorkspace], preferences: Config) -> [WorkspaceOverviewTarget: String] {
     var names = Array(preferences.persistentWorkspaces)
     for workspace in workspaces where !names.contains(workspace.name) { names.append(workspace.name) }
@@ -77,12 +77,23 @@ func overviewTargetHints(workspaces: [OverviewWorkspace], preferences: Config) -
     var result: [WorkspaceOverviewTarget: String] = [:]
     let listed = workspaces.filter { $0.isFocused || !$0.windows.isEmpty }
     for workspace in listed { result[.workspace(workspace.name)] = keys[workspace.name] }
+
+    // Windows can borrow letters from any workspace missing from the overview.
     let windows = listed.flatMap(\.windows)
-    let available = workspaceOverviewHintAlphabet.filter { free.contains($0) }
-    let prefix = available.count < 5 ? "x" : ""
-    let alphabet = prefix.isEmpty ? available : workspaceOverviewHintAlphabet.filter { $0 != "w" }
-    for (window, hint) in zip(windows, workspaceOverviewHints(count: windows.count, alphabet: alphabet)) {
-        result[.window(window.id)] = prefix + hint
+    let reserved = Set(result.values.compactMap(\.first))
+    let available = workspaceOverviewHintAlphabet.filter { !reserved.contains($0) }
+    let hints: [String]
+    if available.count < 5 {
+        // Keep the remaining single keys. A tiny alphabet would make longer hints grow quickly.
+        let singles = available.prefix(windows.count).map(String.init)
+        let suffixAlphabet = workspaceOverviewHintAlphabet.filter { $0 != "w" } // XW is for workspaces
+        let suffixes = workspaceOverviewHints(count: windows.count - singles.count, alphabet: suffixAlphabet)
+        hints = singles + suffixes.map { "x" + $0 }
+    } else {
+        hints = workspaceOverviewHints(count: windows.count, alphabet: available)
+    }
+    for (window, hint) in zip(windows, hints) {
+        result[.window(window.id)] = hint
     }
     return result
 }

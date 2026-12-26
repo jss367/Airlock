@@ -36,6 +36,11 @@ Airlock assigns hints to persistent workspaces in configuration order, including
 This keeps their hints stable as windows open and close.
 After the single keys run out, the next ten workspaces get `X0` through `X9`, followed by longer hints starting with `XW`.
 
+Only workspaces shown in the overview reserve their keys.
+For example, a window can use `E` while workspace `E` is empty and hidden.
+When that workspace appears again, it gets `E` back.
+Window hints use single letters first, then longer combinations as needed.
+
 While the overview is open:
 
 * `Left` and `Right` select a workspace. The window list scrolls to its windows.
