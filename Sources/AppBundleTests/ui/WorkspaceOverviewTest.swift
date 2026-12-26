@@ -256,6 +256,37 @@ final class WorkspaceOverviewTest: XCTestCase {
         }
     }
 
+    func testWindowsReuseLettersFromHiddenPersistentWorkspaces() {
+        config.persistentWorkspaces = .init("123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init) + ["10", "11"])
+        let state = WorkspaceOverviewState(workspaces: [
+            workspace("1", windows: Array(1 ... 15), isFocused: true),
+            workspace("A", windows: []),
+            workspace("E", windows: [16, 17]),
+        ])
+        assertEquals(state.typeHint("1"), .workspace("1"))
+        assertEquals(state.typeHint("e"), .workspace("E"))
+        assertEquals(state.typeHint("a"), .window(1))
+        let hints = (1 ... 17).compactMap { state.hints[.window(UInt32($0))] }
+        XCTAssertFalse(hints.contains { $0.hasPrefix("x") })
+        assertEquals(hints.count(where: { $0.count == 1 }), 12)
+        assertEquals(hints.count(where: { $0.count == 2 }), 5)
+        assertNil(state.typeHint("s"))
+        assertEquals(state.typeHint("s"), .window(13))
+    }
+
+    func testWorkspaceReclaimsItsConfiguredLetterWheneverListed() {
+        config.workspaceHints = ["Mail": "s"]
+        let home = workspace("1", windows: [1])
+        let hidden = WorkspaceOverviewState(workspaces: [home, workspace("Mail", windows: [])])
+        assertEquals(hidden.typeHint("s"), .window(1))
+
+        for mail in [workspace("Mail", windows: [2]), workspace("Mail", windows: [], isFocused: true)] {
+            let visible = WorkspaceOverviewState(workspaces: [home, mail])
+            assertEquals(visible.typeHint("s"), .workspace("Mail"))
+            assertEquals(visible.typeHint("a"), .window(1))
+        }
+    }
+
     func testWorkspaceHintsUseXAndADigitAfterSingleKeysRunOut() {
         config.persistentWorkspaces = .init("123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init))
         config.persistentWorkspaces.append(contentsOf: (10 ... 20).map(String.init))
@@ -273,8 +304,17 @@ final class WorkspaceOverviewTest: XCTestCase {
         assertEquals(state.typeHint("1"), .workspace("11"))
         assertEquals(state.hints[.workspace("19")], "x9")
         assertEquals(state.hints[.workspace("20")], "xw10a")
-        assertNil(state.typeHint("x"))
         assertEquals(state.typeHint("s"), .window(1))
+    }
+
+    func testWindowsUseLastFreeLetterBeforeFallingBackToX() {
+        let workspaces = workspaceOverviewHintAlphabet.dropFirst().enumerated().map { index, letter in
+            workspace(String(letter), windows: [UInt32(index + 1)])
+        }
+        let state = WorkspaceOverviewState(workspaces: workspaces)
+        assertEquals(state.typeHint("s"), .window(1))
+        assertNil(state.typeHint("x"))
+        assertEquals(state.typeHint("s"), .window(2))
     }
 
     func testTypingAHintOpensItsTarget() {
