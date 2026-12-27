@@ -772,8 +772,8 @@ final class AppSwitcherTest: XCTestCase {
         assertEquals(action(123), .cycleApp(offset: -1)) // Left
         assertEquals(action(125), .cycleWindow(offset: 1)) // Down
         assertEquals(action(126), .cycleWindow(offset: -1)) // Up
-        assertEquals(action(38), .cycleWindow(offset: 1)) // j
-        assertEquals(action(40), .cycleWindow(offset: -1)) // k
+        assertEquals(action(38), .cycleWindow(offset: -1)) // J moves left
+        assertEquals(action(40), .cycleWindow(offset: 1)) // K moves right
         assertEquals(action(13), .closeWindow) // w
         assertEquals(action(12), .quitApp) // q
         assertEquals(action(53), .cancel) // Escape
