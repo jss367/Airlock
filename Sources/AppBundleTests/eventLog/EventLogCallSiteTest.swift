@@ -236,6 +236,18 @@ final class EventLogCallSiteTest: XCTestCase {
         XCTAssertEqual(block["restoreAction"] as? String, "none")
     }
 
+    func testPendingClickLogsBothWindowsWithoutRequestingFocus() throws {
+        let clicked = TestWindow.new(id: 4, parent: focus.workspace.rootTilingContainer, app: .other)
+        markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: clicked)
+        XCTAssertFalse(updateFocusCache(otherWorkspace))
+        let block = try XCTUnwrap(flushedRecords("focus-blocked").singleOrNil())
+        XCTAssertEqual(block["reason"] as? String, "pending-click")
+        XCTAssertEqual(block["rejectedWindowId"] as? Int, 3)
+        XCTAssertEqual(block["clickedWindowId"] as? Int, 4)
+        XCTAssertEqual(block["restoreAction"] as? String, "none")
+        XCTAssertNil(block["restoreTargetWindowId"])
+    }
+
     func testGraceOpensAndAdmitsTheChange() {
         markUserInitiatedFocusChange(source: .mouseDown)
         XCTAssertTrue(updateFocusCache(otherWorkspace))

@@ -104,9 +104,11 @@ var mainMonitor: Monitor {
     return LazyMonitor(monitorAppKitNsScreenScreensId: screen.index + 1, isMain: true, screen.value)
 }
 
+@TaskLocal var additionalTestMonitors: [any Monitor & Sendable] = []
+
 var monitors: [Monitor] {
     isUnitTest
-        ? [testMonitor]
+        ? [testMonitor] + additionalTestMonitors
         : NSScreen.screens.enumerated().map { $0.element.toMonitor(monitorAppKitNsScreenScreensId: $0.offset + 1) }
 }
 

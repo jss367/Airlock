@@ -2,34 +2,40 @@ import AppKit
 import Common
 
 enum GlobalObserver {
-    @MainActor private static var launchKeyTap: CFMachPort?
+    @MainActor private static var inputTap: CFMachPort?
 
-    /// NSEvent's global monitor receives a forwarded copy whose target PID can be Airlock
-    /// itself. Read the annotated session event before that forwarding changes the recipient.
+    /// A forwarded NSEvent can arrive after app activation and can name Airlock as the recipient.
+    /// Capture the click target and launch keys before delivery, passing each event through unchanged.
     @MainActor
-    private static func installLaunchKeyMonitor() {
-        // Pass every event through unchanged. A default tap runs before delivery and uses the
-        // Accessibility authorization Airlock already needs for its other event taps.
+    private static func installInputMonitor() {
+        let events: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown.rawValue)
         if let tap = CGEvent.tapCreate(tap: .cgAnnotatedSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                       eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: { _, type, event, _ in
+                                       eventsOfInterest: events, callback: { _, type, event, _ in
                                            MainActor.assumeIsolated {
                                                if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                                                   if let tap = GlobalObserver.launchKeyTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                                                   if let tap = GlobalObserver.inputTap { CGEvent.tapEnable(tap: tap, enable: true) }
+                                                   return
+                                               }
+                                               let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
+                                               if type == .leftMouseDown {
+                                                   if pid != myPid { GlobalObserver.recordLeftMouseDown(event) }
                                                    return
                                                }
                                                guard type == .keyDown,
                                                      isLaunchKeyPress(keyCode: UInt16(event.getIntegerValueField(.keyboardEventKeycode)),
                                                                       isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0) else { return }
-                                               let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
                                                let target = pid > 0 ? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier : nil
                                                GlobalObserver.recordLaunchKey(targetBundleId: target, capture: "annotated-session-tap")
                                            }
                                            return Unmanaged.passUnretained(event)
                                        }, userInfo: nil)
         {
-            launchKeyTap = tap
+            inputTap = tap
             CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         } else {
+            NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { event in
+                MainActor.assumeIsolated { recordLeftMouseDown(event.cgEvent) }
+            }
             // Preserve the existing launch-key behavior if macOS cannot install a tap. The
             // global monitor's target PID is not a reliable source; use the frontmost app.
             NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in
@@ -37,6 +43,16 @@ enum GlobalObserver {
                 MainActor.assumeIsolated { recordLaunchKey(targetBundleId: nil, capture: "global-monitor") }
             }
         }
+    }
+
+    @MainActor
+    static func recordLeftMouseDown(_ event: CGEvent?) {
+        // Prefer the recipient when a click passes through an overlay. Never guess the target
+        // from the current pointer position, which may already be on another window.
+        let recipient = event?.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent) ?? 0
+        let id = recipient > 0 ? recipient : event?.getIntegerValueField(.mouseEventWindowUnderMousePointer) ?? 0
+        let clicked = id > 0 ? UInt32(exactly: id).flatMap { Window.get(byId: $0) } : nil
+        markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: clicked)
     }
 
     @MainActor
@@ -128,10 +144,10 @@ enum GlobalObserver {
 
         // macOS activates the clicked app on mouse down, so the grace window has to open then. Opened
         // only on mouse up, it arrives after the activation was already judged and blocked as a steal
-        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
+        NSEvent.addGlobalMonitorForEvents(matching: [.rightMouseDown, .otherMouseDown]) { _ in
             Task { @MainActor in markUserInitiatedFocusChange(source: .mouseDown) }
         }
-        installLaunchKeyMonitor()
+        installInputMonitor()
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             Task { @MainActor in
                 markUserInitiatedFocusChange(source: .mouseUp)

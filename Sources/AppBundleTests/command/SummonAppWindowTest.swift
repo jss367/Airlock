@@ -289,7 +289,7 @@ final class SummonAppWindowTest: XCTestCase {
         XCTAssertTrue(cover.focusWindow())
         let current = TestWindow.new(id: 3, parent: here, app: .other)
         XCTAssertTrue(current.focusWindow())
-        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        XCTAssertTrue(RightTestMonitor().setActiveWorkspace(right))
         defer { gcMonitors() }
         XCTAssertTrue(here.isVisible && right.isVisible)
 
@@ -309,7 +309,7 @@ final class SummonAppWindowTest: XCTestCase {
     func testDefaultPrefersLocalThenMostRecentDisplayedWindowOverNewerHiddenWindow() {
         let here = focus.workspace
         let right = Workspace.get(byName: "11")
-        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        XCTAssertTrue(RightTestMonitor().setActiveWorkspace(right))
         defer { gcMonitors() }
         TestWindow.new(id: 1, parent: right).focusRecency = 1
         let displayed = TestWindow.new(id: 2, parent: right)
@@ -331,7 +331,7 @@ final class SummonAppWindowTest: XCTestCase {
     func testBringHereMovesWindowFromDisplayedWorkspaceAndRemembersOrigin() {
         let here = focus.workspace
         let right = Workspace.get(byName: "11")
-        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        XCTAssertTrue(RightTestMonitor().setActiveWorkspace(right))
         defer { gcMonitors() }
         let window = TestWindow.new(id: 1, parent: right.rootTilingContainer)
 
@@ -347,7 +347,7 @@ final class SummonAppWindowTest: XCTestCase {
     func testExplicitBehaviorAndAssignmentsOverrideDisplayedWorkspacePreference() {
         let here = focus.workspace
         let right = Workspace.get(byName: "11")
-        XCTAssertTrue(SummonTestMonitor().setActiveWorkspace(right))
+        XCTAssertTrue(RightTestMonitor().setActiveWorkspace(right))
         defer { gcMonitors() }
         let window = TestWindow.new(id: 1, parent: right)
         let pids = Set([TestApp.shared.pid])
@@ -387,14 +387,4 @@ final class SummonAppWindowTest: XCTestCase {
 
         guard case .openNewWindow = action else { return XCTFail("Expected .openNewWindow, got \(action)") }
     }
-}
-
-private struct SummonTestMonitor: Monitor {
-    let monitorAppKitNsScreenScreensId = 2
-    let name = "Right"
-    let rect = Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)
-    var visibleRect: Rect { rect }
-    var width: CGFloat { rect.width }
-    var height: CGFloat { rect.height }
-    let isMain = false
 }

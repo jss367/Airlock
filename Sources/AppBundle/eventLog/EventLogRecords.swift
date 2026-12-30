@@ -15,6 +15,8 @@ enum FocusBlockReason: String, Encodable, Sendable {
     /// The app that just got focus reported another of its windows, on a hidden workspace. Refused in
     /// every mode, see `isWorkspaceLoopHop`
     case workspaceLoop = "workspace-loop"
+    /// An app reported a hidden window while a click on its visible window was in progress.
+    case pendingClick = "pending-click"
 }
 
 /// Airlock refused a window that macOS made key. Records Airlock's decision: why, which window asked,
@@ -48,6 +50,8 @@ struct FocusBlockedRecord: Encodable, Sendable {
     let restoreTargetWindowId: UInt32?
     // periphery:ignore - serialized to JSON
     let restoreTargetAppBundleId: String?
+    // periphery:ignore - serialized to JSON
+    var clickedWindowId: UInt32? = nil
 }
 
 /// The app's own account of its windows, read when Airlock refused a workspace loop hop and before

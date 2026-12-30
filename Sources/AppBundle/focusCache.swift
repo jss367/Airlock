@@ -33,6 +33,11 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
     if nativeFocused?.parent is MacosPopupWindowsContainer {
         return false
     }
+    if let nativeFocused, let clicked = pendingClickTarget(for: nativeFocused) {
+        // Let the click finish. Restoring the old focus here would steal it from the user.
+        logBlockedFocus(nativeFocused, reason: .pendingClick, previous: focus, clickedWindowId: clicked.windowId)
+        return false
+    }
     var syncedFromMacOs = false
     if nativeFocused?.windowId != focusEvents.lastKnownNativeFocusedWindowId {
         let isAllowed = shouldAllowFocusChange(to: nativeFocused)
@@ -47,7 +52,6 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
         } else {
             // Snapshot both sides before the fallback below can change focus
             let previous = focus
-            let previousWindow = previous.windowOrNil
             var restoreAction = "none"
             var restoreTarget: Window? = nil
             // Queued ahead of the push back below, so it shows what the app made of its windows
@@ -105,20 +109,8 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
                 restoreAction = "airlock"
             }
             if let nativeFocused {
-                logEvent(FocusBlockedRecord(
-                    reason: isLoopHop ? .workspaceLoop : .preventFocusStealing,
-                    mode: config.activePreventFocusStealing.rawValue,
-                    trigger: refreshSessionEvent?.trigger,
-                    rejectedWindowId: nativeFocused.windowId,
-                    rejectedAppBundleId: nativeFocused.app.rawAppBundleId,
-                    rejectedWorkspace: nativeFocused.nodeWorkspace?.name,
-                    previousWindowId: previousWindow?.windowId,
-                    previousAppBundleId: previousWindow?.app.rawAppBundleId,
-                    previousWorkspace: previous.workspace.name,
-                    restoreAction: restoreAction,
-                    restoreTargetWindowId: restoreTarget?.windowId,
-                    restoreTargetAppBundleId: restoreTarget?.app.rawAppBundleId,
-                ))
+                logBlockedFocus(nativeFocused, reason: isLoopHop ? .workspaceLoop : .preventFocusStealing,
+                                previous: previous, restoreAction: restoreAction, restoreTarget: restoreTarget)
             }
             // A run of reports stays refused until the app goes quiet
             if let nativeFocused, isLoopHop { extendFocusSettling(for: nativeFocused) }
@@ -133,4 +125,30 @@ func focusChangeTrigger(sessionTrigger: String?, syncedFromMacOs: Bool) -> Strin
         }
     }
     return syncedFromMacOs
+}
+
+@MainActor
+private func logBlockedFocus(
+    _ rejected: Window,
+    reason: FocusBlockReason,
+    previous: LiveFocus,
+    restoreAction: String = "none",
+    restoreTarget: Window? = nil,
+    clickedWindowId: UInt32? = nil,
+) {
+    logEvent(FocusBlockedRecord(
+        reason: reason,
+        mode: config.activePreventFocusStealing.rawValue,
+        trigger: refreshSessionEvent?.trigger,
+        rejectedWindowId: rejected.windowId,
+        rejectedAppBundleId: rejected.app.rawAppBundleId,
+        rejectedWorkspace: rejected.nodeWorkspace?.name,
+        previousWindowId: previous.windowOrNil?.windowId,
+        previousAppBundleId: previous.windowOrNil?.app.rawAppBundleId,
+        previousWorkspace: previous.workspace.name,
+        restoreAction: restoreAction,
+        restoreTargetWindowId: restoreTarget?.windowId,
+        restoreTargetAppBundleId: restoreTarget?.app.rawAppBundleId,
+        clickedWindowId: clickedWindowId,
+    ))
 }

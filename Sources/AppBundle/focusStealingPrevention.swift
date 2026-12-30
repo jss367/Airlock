@@ -9,6 +9,7 @@ import Foundation
 final class FocusStealingPreventionState {
     private let now: () -> ContinuousClock.Instant
     private var userInitiatedDeadline: ContinuousClock.Instant?
+    private weak var clickedWindow: Window?
     private var appActivationDeadline: ContinuousClock.Instant?
     private var launchKeyDeadline: ContinuousClock.Instant?
     private var settlingApp: (pid: Int32, deadline: ContinuousClock.Instant)?
@@ -17,8 +18,24 @@ final class FocusStealingPreventionState {
         self.now = now
     }
 
-    func markUserInitiatedFocusChange() {
+    func markUserInitiatedFocusChange(clickedWindow: Window? = nil, isMouseUp: Bool = false) {
+        // Mouse-up belongs to the same click. A long drag must not revive an expired target.
+        if !isMouseUp || !isUserInitiatedFocusChange { self.clickedWindow = clickedWindow }
         userInitiatedDeadline = now().advanced(by: .seconds(1))
+    }
+
+    /// On activation an app can still name its previous key window. Following that answer
+    /// reveals its hidden workspace even if the next refresh immediately corrects focus on
+    /// another monitor. Only wait when we know the click landed on this app's visible window.
+    func pendingClickTarget(for reported: Window) -> Window? {
+        guard isUserInitiatedFocusChange, let clicked = clickedWindow, clicked.app.pid == reported.app.pid else { return nil }
+        guard reported.nodeWorkspace?.isVisible == false, reported.app.pid != focus.windowOrNil?.app.pid,
+              clicked.nodeWorkspace?.isVisible == true, !clicked.isHiddenInCorner, !clicked.isMacosAppHidden
+        else {
+            clickedWindow = nil
+            return nil
+        }
+        return clicked
     }
 
     func markRecentAppActivation() {
@@ -54,6 +71,7 @@ final class FocusStealingPreventionState {
 
     func reset() {
         userInitiatedDeadline = nil
+        clickedWindow = nil
         appActivationDeadline = nil
         launchKeyDeadline = nil
         settlingApp = nil
@@ -63,9 +81,9 @@ final class FocusStealingPreventionState {
 @MainActor private let focusStealingPrevention = FocusStealingPreventionState()
 
 /// Allow notifications caused by a user action to arrive before protecting focus again.
-@MainActor func markUserInitiatedFocusChange(source: GraceSource) {
+@MainActor func markUserInitiatedFocusChange(source: GraceSource, clickedWindow: Window? = nil) {
     raycastAppLaunches.reset()
-    focusStealingPrevention.markUserInitiatedFocusChange()
+    focusStealingPrevention.markUserInitiatedFocusChange(clickedWindow: clickedWindow, isMouseUp: source == .mouseUp)
     // A new user action admits the next change, even to a window `isWorkspaceLoopHop` would refuse.
     // Releasing the button is the end of the click that pressing it started, and a click on a window
     // moves focus between the two, so mouse-up must not undo that move's protection
@@ -73,6 +91,11 @@ final class FocusStealingPreventionState {
     logEvent(GraceOpenedRecord(source: source))
 }
 @MainActor var isUserInitiatedFocusChange: Bool { focusStealingPrevention.isUserInitiatedFocusChange }
+
+@MainActor func pendingClickTarget(for reported: Window) -> Window? {
+    guard config.enableWindowManagement, !isStartup else { return nil }
+    return focusStealingPrevention.pendingClickTarget(for: reported)
+}
 
 /// An app activation helps identify app-initiated space changes, but is not itself user intent.
 @MainActor func markRecentAppActivation() { focusStealingPrevention.markRecentAppActivation() }
