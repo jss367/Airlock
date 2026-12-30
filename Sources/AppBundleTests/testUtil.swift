@@ -96,3 +96,13 @@ extension HotkeyBinding {
         self.init(modifiers, keyCode, commands, descriptionWithKeyNotation: descriptionWithKeyNotation)
     }
 }
+
+struct RightTestMonitor: Monitor, Sendable {
+    let monitorAppKitNsScreenScreensId = 2
+    let name = "Right"
+    let rect = Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)
+    var visibleRect: Rect { rect }
+    var width: CGFloat { rect.width }
+    var height: CGFloat { rect.height }
+    let isMain = false
+}

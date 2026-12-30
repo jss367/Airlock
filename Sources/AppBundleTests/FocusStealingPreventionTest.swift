@@ -1,4 +1,5 @@
 @testable import AppBundle
+import AppKit
 import Common
 import XCTest
 
@@ -109,6 +110,90 @@ final class FocusStealingPreventionTest: XCTestCase {
         assertEquals(updateFocusCache(sameWorkspace), false)
         assertTrue(focus.windowOrNil === current)
         assertTrue(TestApp.shared.focusedWindow === current)
+    }
+
+    /// Chrome activated with its last key window on a hidden workspace before reporting
+    /// the window clicked on the right display. Even one layout pass would reveal the old window.
+    func testClickOnSecondDisplayKeepsFirstDisplayOnItsWorkspace() async throws {
+        let right = RightTestMonitor()
+        defer { gcMonitors() }
+        try await $additionalTestMonitors.withValue([right]) {
+            config.multiMonitor.preventFocusStealing = .off
+            config.focusWorkspaceOnMouseClick = false
+            let center = focus.workspace
+            let destination = Workspace.get(byName: "11")
+            XCTAssertTrue(right.setActiveWorkspace(destination))
+            let clicked = TestWindow.new(id: 4, parent: destination.rootTilingContainer, app: .other)
+            let previous = try XCTUnwrap(otherWorkspace as? TestWindow)
+            previous.remembersParkingForTests = true
+            try await layoutWorkspaces()
+            XCTAssertTrue(previous.isHiddenInCorner)
+
+            let event = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left))
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: 999)
+            event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(clicked.windowId))
+            GlobalObserver.recordLeftMouseDown(event)
+            markRecentAppActivation()
+            previous.nativeFocus()
+            XCTAssertFalse(updateFocusCache(previous))
+            try await layoutWorkspaces()
+            XCTAssertTrue(previous.isHiddenInCorner)
+            XCTAssertTrue(mainMonitor.activeWorkspace === center)
+            XCTAssertTrue(focus.windowOrNil === current)
+            XCTAssertTrue(TestApp.other.focusedWindow === previous)
+            XCTAssertNil(TestApp.shared.focusedWindow)
+            XCTAssertTrue(focusAttention.pending.isEmpty)
+
+            markUserInitiatedFocusChange(source: .mouseUp)
+            XCTAssertFalse(updateFocusCache(previous))
+            clicked.nativeFocus()
+            XCTAssertTrue(updateFocusCache(clicked))
+            try await layoutWorkspaces()
+            XCTAssertTrue(focus.windowOrNil === clicked)
+            XCTAssertTrue(right.activeWorkspace === destination)
+            XCTAssertTrue(mainMonitor.activeWorkspace === center)
+            XCTAssertTrue(previous.isHiddenInCorner)
+        }
+    }
+
+    func testNewActionEndsClickProtection() {
+        let clicked = TestWindow.new(id: 4, parent: focus.workspace.rootTilingContainer, app: .other)
+        for source: GraceSource in [.mouseDown, .hotkey, .cli] {
+            markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: clicked)
+            XCTAssertFalse(updateFocusCache(otherWorkspace))
+            markUserInitiatedFocusChange(source: source)
+            XCTAssertTrue(updateFocusCache(otherWorkspace))
+            XCTAssertTrue(updateFocusCache(current))
+        }
+    }
+
+    func testClickDoesNotSuppressAnActivationFromADifferentApp() {
+        markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: sameWorkspace)
+        XCTAssertTrue(updateFocusCache(otherWorkspace))
+    }
+
+    func testClickOnAnAlreadyActiveAppAllowsItsOwnWorkspaceChange() {
+        markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: current)
+        XCTAssertTrue(updateFocusCache(sameAppWindowOnAHiddenWorkspace()))
+    }
+
+    func testClosingTheClickedWindowAllowsTheAppsNextWindow() {
+        let clicked = TestWindow.new(id: 4, parent: focus.workspace.rootTilingContainer, app: .other)
+        markUserInitiatedFocusChange(source: .mouseDown, clickedWindow: clicked)
+        clicked.closeAxWindow()
+        XCTAssertTrue(updateFocusCache(otherWorkspace))
+    }
+
+    func testExpiredClickDoesNotReviveOnMouseUp() {
+        var now = ContinuousClock().now
+        let state = FocusStealingPreventionState(now: { now })
+        let clicked = TestWindow.new(id: 4, parent: focus.workspace.rootTilingContainer, app: .other)
+        state.markUserInitiatedFocusChange(clickedWindow: clicked)
+        XCTAssertTrue(state.pendingClickTarget(for: otherWorkspace) === clicked)
+        now = now.advanced(by: .seconds(1))
+        XCTAssertNil(state.pendingClickTarget(for: otherWorkspace))
+        state.markUserInitiatedFocusChange(isMouseUp: true)
+        XCTAssertNil(state.pendingClickTarget(for: otherWorkspace))
     }
 
     /// Window 1 just got focus, and its app reports its window on a hidden workspace instead. Following

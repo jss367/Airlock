@@ -56,7 +56,7 @@ extension Config {
     }
 }
 
-/// Mirrored displays count once, as they do in `NSScreen.screens`. Unit tests always have one monitor
+/// Mirrored displays count once, as they do in `NSScreen.screens`.
 @MainActor var connectedMonitorCount: Int {
     isUnitTest ? monitors.count : NSScreen.screens.count
 }
